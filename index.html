@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbe8eb">
+  <title>Хвостики — учебные задачи</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="notebook">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Учебный трекер</p>
+        <h1>Хвостики</h1>
+        <p class="intro">Дедлайны, долги и котик, который радуется твоим успехам.</p>
+        <p id="pet-status" class="pet-status" role="status">Котик дремлет</p>
+      </div>
+      <div class="pet" aria-hidden="true">
+        <div class="pet-screen"><canvas id="cat" width="32" height="22"></canvas></div>
+        <div class="pet-buttons"><i></i><i></i><i></i></div>
+      </div>
+    </header>
+
+    <section class="subjects" aria-labelledby="subjects-title">
+      <div class="section-heading">
+        <h2 id="subjects-title">Предметы</h2>
+        <button id="add-subject" class="primary" type="button" aria-expanded="false" aria-controls="subject-form">+ Предмет</button>
+      </div>
+      <form id="subject-form" class="editor" hidden>
+        <label>Название предмета <input name="name" required maxlength="100" placeholder="Например, история"></label>
+        <button class="primary">Добавить предмет</button>
+      </form>
+      <p id="storage-error" role="alert" hidden>Браузер не смог сохранить изменения. Проверьте доступ к локальному хранилищу.</p>
+      <p id="empty" class="empty">Добавь первый предмет, чтобы записать задачи и сроки.</p>
+      <div id="subject-list"></div>
+    </section>
+  </main>
+
+  <div id="undo-bar" class="undo-bar" hidden>
+    <span id="undo-message" role="status"></span>
+    <button id="undo" type="button">Отменить</button>
+  </div>
+
+  <template id="subject-template">
+    <details class="subject">
+      <summary>
+        <span class="subject-info">
+          <strong class="subject-name"></strong>
+          <span class="deadline"></span>
+        </span>
+        <span class="debt-count"></span>
+        <span class="chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="subject-body">
+        <ul class="task-list"></ul>
+        <p class="no-tasks">Задач пока нет.</p>
+        <div class="actions">
+          <button type="button" class="add-task" aria-expanded="false">+ Задача</button>
+          <button type="button" class="finish">Закрыть все</button>
+        </div>
+        <form class="editor task-form" hidden>
+          <label class="task-name-field">Название задачи <input name="name" required maxlength="160" placeholder="Что нужно сделать?"></label>
+          <label>Дата и время сдачи <input name="due" type="datetime-local" required></label>
+          <label>Оценка, мин <input name="minutes" type="number" inputmode="numeric" min="1" step="1" required placeholder="45"></label>
+          <button class="primary">Добавить задачу</button>
+        </form>
+      </div>
+    </details>
+  </template>
+  <template id="task-template">
+    <li class="task">
+      <label class="task-check"><input type="checkbox"><span class="task-name"></span></label>
+      <div class="task-meta"><time></time><span class="minutes"></span><span class="late" hidden>Долг</span></div>
+    </li>
+  </template>
+</body>
+</html>
