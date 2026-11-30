@@ -95,9 +95,11 @@ function createSubject(subject) {
     event.preventDefault();
     const name = readName(form);
     if (!name) return;
-    const due = new Date(form.elements.due.value).getTime();
+    const deadline = form.elements.due.value;
+    const due = deadline ? new Date(deadline).getTime() : null;
     const minutes = form.elements.minutes.valueAsNumber;
-    if (!Number.isFinite(due) || !Number.isSafeInteger(minutes) || minutes < 1) return;
+    if (due !== null && !Number.isFinite(due)) return;
+    if (!Number.isSafeInteger(minutes) || minutes < 1) return;
     const task = { id: Date.now() + '-' + Math.random().toString(36).slice(2), name, due, minutes, done: false };
     if (!save((data) => subjectIn(data, subject.id).tasks.push(task))) return;
     form.reset();
@@ -153,8 +155,12 @@ function createTask(subjectId, task, view) {
   const time = row.querySelector('time');
   row.querySelector('.task-name').textContent = task.name;
   row.querySelector('.minutes').textContent = `${task.minutes} мин`;
-  time.dateTime = new Date(task.due).toISOString();
-  time.textContent = dateFormat.format(task.due);
+  if (Number.isFinite(task.due)) {
+    time.dateTime = new Date(task.due).toISOString();
+    time.textContent = dateFormat.format(task.due);
+  } else {
+    time.replaceWith('Без дедлайна');
+  }
   checkbox.addEventListener('change', () => {
     const done = checkbox.checked;
     const saved = save((data) => {
@@ -184,11 +190,12 @@ function render() {
     let nearest = Infinity;
     for (const task of subject.tasks) {
       const taskView = view.tasks.get(task.id) || createTask(subject.id, task, view);
-      const late = !task.done && task.due <= now;
+      const hasDeadline = Number.isFinite(task.due);
+      const late = !task.done && hasDeadline && task.due <= now;
       taskView.checkbox.checked = task.done;
       taskView.late.hidden = !late;
       if (!task.done) pending++;
-      if (!task.done && !late) nearest = Math.min(nearest, task.due);
+      if (!task.done && hasDeadline && !late) nearest = Math.min(nearest, task.due);
     }
     nextDeadline = Math.min(nextDeadline, nearest);
     view.deadline.textContent = Number.isFinite(nearest)
