@@ -13,10 +13,11 @@ const cat = document.querySelector('#cat').getContext('2d');
 const subjectViews = new Map();
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const plurals = new Intl.PluralRules('ru');
+const taskWords = { one: 'задача', few: 'задачи', many: 'задач' };
 let state = { subjects: [], undo: null };
 let canSave = true;
 let celebration = 0;
-let debtTimer;
+let deadlineTimer;
 
 try {
   const saved = localStorage.getItem(storageKey);
@@ -119,7 +120,7 @@ function createSubject(subject) {
   const view = {
     card, summary, taskList, finish,
     deadline: card.querySelector('.deadline'),
-    debts: card.querySelector('.debt-count'),
+    count: card.querySelector('.task-count'),
     empty: card.querySelector('.no-tasks'),
     tasks: new Map(),
   };
@@ -154,13 +155,12 @@ function createTask(subjectId, task, view) {
 }
 
 function render() {
-  clearTimeout(debtTimer);
+  clearTimeout(deadlineTimer);
   const now = Date.now();
   let nextDeadline = Infinity;
   document.querySelector('#empty').hidden = state.subjects.length > 0;
   for (const subject of state.subjects) {
     const view = subjectViews.get(subject.id) || createSubject(subject);
-    let debts = 0;
     let pending = 0;
     let nearest = Infinity;
     for (const task of subject.tasks) {
@@ -169,21 +169,18 @@ function render() {
       taskView.checkbox.checked = task.done;
       taskView.late.hidden = !late;
       if (!task.done) pending++;
-      if (late) debts++;
       if (!task.done && !late) nearest = Math.min(nearest, task.due);
     }
     nextDeadline = Math.min(nextDeadline, nearest);
     view.deadline.textContent = Number.isFinite(nearest)
       ? `Ближайший дедлайн · ${dateFormat.format(nearest)}`
       : 'Предстоящих дедлайнов нет';
-    const debtWord = { one: 'долг', few: 'долга', many: 'долгов' }[plurals.select(debts)];
-    view.debts.textContent = `${debts} ${debtWord}`;
-    view.debts.classList.toggle('has-debts', debts > 0);
+    view.count.textContent = `${pending} ${taskWords[plurals.select(pending)]}`;
     view.finish.disabled = pending === 0;
     view.empty.hidden = subject.tasks.length > 0;
   }
   if (Number.isFinite(nextDeadline)) {
-    debtTimer = setTimeout(render, Math.min(2147483647, Math.max(0, nextDeadline - Date.now())));
+    deadlineTimer = setTimeout(render, Math.min(2147483647, Math.max(0, nextDeadline - Date.now())));
   }
   undoBar.hidden = !state.undo;
   const message = state.undo ? `Закрыто задач: ${state.undo.ids.length}` : '';

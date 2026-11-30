@@ -90,8 +90,8 @@ summary:hover, .subject[open] > summary { background: #fdf0ed; }
 .subject-info { display: grid; gap: 3px; overflow-wrap: anywhere; }
 .subject-name { font-size: 1.12rem; }
 .deadline, .task-meta, .no-tasks { color: var(--muted); font-size: .87rem; }
-.debt-count, .late { border-radius: 20px; padding: 4px 8px; background: #f5ebe6; font-size: .78rem; font-weight: 700; }
-.debt-count.has-debts, .late { background: var(--pink); color: #762647; }
+.task-count, .late { border-radius: 20px; padding: 4px 8px; background: #f5ebe6; font-size: .78rem; font-weight: 700; }
+.late { background: var(--pink); color: #762647; }
 .chevron { width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .subject[open] .chevron { transform: rotate(225deg); }
 .subject-body { padding: 0 13px 13px; }
