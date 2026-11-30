@@ -12,8 +12,6 @@ const petStatus = document.querySelector('#pet-status');
 const cat = document.querySelector('#cat').getContext('2d');
 const subjectViews = new Map();
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
-const plurals = new Intl.PluralRules('ru');
-const taskWords = { one: 'задача', few: 'задачи', many: 'задач' };
 let state = { subjects: [], undo: null };
 let canSave = true;
 let celebration = 0;
@@ -201,7 +199,7 @@ function render() {
     view.deadline.textContent = Number.isFinite(nearest)
       ? `Ближайший дедлайн · ${dateFormat.format(nearest)}`
       : 'Предстоящих дедлайнов нет';
-    view.count.textContent = `${pending} ${taskWords[plurals.select(pending)]}`;
+    view.count.textContent = `${pending}/${subject.tasks.length}`;
     view.finish.disabled = pending === 0;
     view.empty.hidden = subject.tasks.length > 0;
   }
