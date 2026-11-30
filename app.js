@@ -1,6 +1,9 @@
 'use strict';
 
 const storageKey = 'hvostiki-v1';
+const themeKey = 'hvostiki-theme';
+const themeToggle = document.querySelector('#theme-toggle');
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 const subjectList = document.querySelector('#subject-list');
 const subjectForm = document.querySelector('#subject-form');
 const addSubject = document.querySelector('#add-subject');
@@ -9,13 +12,42 @@ const undoBar = document.querySelector('#undo-bar');
 const undoButton = document.querySelector('#undo');
 const undoMessage = document.querySelector('#undo-message');
 const petStatus = document.querySelector('#pet-status');
+const pet = document.querySelector('.pet');
 const cat = document.querySelector('#cat').getContext('2d');
 const subjectViews = new Map();
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 let state = { subjects: [], undo: null };
 let canSave = true;
 let celebration = 0;
+let milestoneRow;
 let deadlineTimer;
+let theme;
+
+try {
+  const savedTheme = localStorage.getItem(themeKey);
+  if (savedTheme === 'light' || savedTheme === 'dark') theme = savedTheme;
+} catch {
+  // Follow the system theme if storage is unavailable.
+}
+
+function renderTheme() {
+  const dark = theme ? theme === 'dark' : systemTheme.matches;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  themeToggle.setAttribute('aria-pressed', String(dark));
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#201721' : '#fbe8eb';
+}
+
+themeToggle.addEventListener('click', () => {
+  theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  renderTheme();
+  try {
+    localStorage.setItem(themeKey, theme);
+  } catch {
+    // The theme still works for the current page.
+  }
+});
+systemTheme.addEventListener('change', renderTheme);
+renderTheme();
 
 try {
   const saved = localStorage.getItem(storageKey);
@@ -112,7 +144,7 @@ function createSubject(subject) {
       for (const task of subjectIn(data, subject.id).tasks) task.done = true;
       data.undo = { subjectId: subject.id, ids };
     })) return;
-    celebrate();
+    celebrate(subject.id, ids[ids.length - 1]);
     render();
     undoButton.focus();
   });
@@ -168,11 +200,11 @@ function createTask(subjectId, task, view) {
         if (!data.undo.ids.length) data.undo = null;
       }
     });
-    if (saved && done) celebrate();
+    if (saved && done) celebrate(subjectId, task.id);
     render();
   });
   view.taskList.append(row);
-  const taskView = { checkbox, late: row.querySelector('.late') };
+  const taskView = { row, checkbox, late: row.querySelector('.late') };
   view.tasks.set(task.id, taskView);
   return taskView;
 }
@@ -191,6 +223,7 @@ function render() {
       const hasDeadline = Number.isFinite(task.due);
       const late = !task.done && hasDeadline && task.due <= now;
       taskView.checkbox.checked = task.done;
+      taskView.row.classList.toggle('is-done', task.done);
       taskView.late.hidden = !late;
       if (!task.done) pending++;
       if (!task.done && hasDeadline && !late) nearest = Math.min(nearest, task.due);
@@ -200,6 +233,7 @@ function render() {
       ? `Ближайший дедлайн · ${dateFormat.format(nearest)}`
       : 'Предстоящих дедлайнов нет';
     view.count.textContent = `${pending}/${subject.tasks.length}`;
+    view.count.classList.toggle('is-done', pending === 0 && subject.tasks.length > 0);
     view.finish.disabled = pending === 0;
     view.empty.hidden = subject.tasks.length > 0;
   }
@@ -209,7 +243,9 @@ function render() {
   undoBar.hidden = !state.undo;
   const message = state.undo ? `Закрыто задач: ${state.undo.ids.length}` : '';
   if (undoMessage.textContent !== message) undoMessage.textContent = message;
-  renderPet();
+  const pending = hasOpenTasks();
+  if (pending && milestoneRow) clearCelebration();
+  renderPet(pending);
 }
 
 bindForm(subjectForm, addSubject);
@@ -234,18 +270,35 @@ undoButton.addEventListener('click', () => {
     }
     data.undo = null;
   })) return;
-  clearTimeout(celebration);
-  celebration = 0;
+  clearCelebration();
   render();
   subjectViews.get(subjectId).summary.focus();
 });
 
-function celebrate() {
+function hasOpenTasks() {
+  return state.subjects.some((subject) => subject.tasks.some((task) => !task.done));
+}
+
+function clearCelebration() {
   clearTimeout(celebration);
+  celebration = 0;
+  milestoneRow?.classList.remove('milestone');
+  milestoneRow = undefined;
+  delete pet.dataset.celebration;
+}
+
+function celebrate(subjectId, taskId) {
+  clearCelebration();
+  const allDone = !hasOpenTasks();
+  if (allDone) {
+    milestoneRow = subjectViews.get(subjectId).tasks.get(taskId).row;
+    milestoneRow.classList.add('milestone');
+  }
+  pet.dataset.celebration = allDone ? 'all' : 'task';
   celebration = setTimeout(() => {
-    celebration = 0;
-    renderPet();
-  }, 1400);
+    clearCelebration();
+    renderPet(hasOpenTasks());
+  }, allDone ? 1800 : 850);
 }
 
 const sprite = [
@@ -264,9 +317,8 @@ const sprite = [
   '...###########.',
 ];
 
-function renderPet() {
-  const pending = state.subjects.some((subject) => subject.tasks.some((task) => !task.done));
-  const status = celebration ? 'Котик радуется!' : pending ? 'Котик рядом' : 'Котик дремлет';
+function renderPet(pending) {
+  const status = milestoneRow ? 'Все задачи закрыты!' : celebration ? 'Котик радуется!' : pending ? 'Котик рядом' : 'Котик дремлет';
   if (petStatus.textContent !== status) petStatus.textContent = status;
   if (!cat) return;
   cat.clearRect(0, 0, 32, 22);
