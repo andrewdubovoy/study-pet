@@ -1,0 +1,129 @@
+import { useId, useRef, useState, type FormEvent } from 'react';
+import type { Subject, Task, TaskFields } from '@/entities/tracker';
+import { TaskForm } from '@/features/task-editor';
+import { formatDeadline } from '@/shared/lib/dates';
+
+export function subjectAnchor(subjectId: string) {
+  return `subject-${subjectId}`;
+}
+
+export function taskAnchor(subjectId: string, taskId: string) {
+  return `task-${JSON.stringify([subjectId, taskId])}`;
+}
+
+type Props = {
+  subjects: Subject[];
+  now: number;
+  finalTask?: { subjectId: string; taskId: string };
+  onAddSubject: (name: string) => boolean;
+  onAddTask: (subject: Subject, fields: TaskFields) => boolean;
+  onEditTask: (subject: Subject, task: Task) => void;
+  onToggleTask: (subject: Subject, task: Task, done: boolean) => void;
+  onDeleteTask: (subject: Subject, task: Task) => void;
+  onFinish: (subject: Subject) => void;
+  onDeleteSubject: (subject: Subject) => void;
+};
+
+function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleTask, onDeleteTask, onFinish, onDeleteSubject }:
+  Omit<Props, 'subjects' | 'onAddSubject'> & { subject: Subject }) {
+  const [adding, setAdding] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const formId = useId();
+  const pending = subject.tasks.filter((task) => !task.done);
+  const nearest = pending.reduce((best, task) => task.due !== null && task.due > now ? Math.min(best, task.due) : best, Infinity);
+
+  function closeForm() {
+    setAdding(false);
+    addButton.current?.focus();
+  }
+
+  return <details className="subject" id={subjectAnchor(subject.id)}>
+    <summary>
+      <span className="subject-info">
+        <strong className="subject-name">{subject.name}</strong>
+        <span className="deadline">{Number.isFinite(nearest)
+          ? `Ближайший дедлайн · ${formatDeadline(nearest)}` : 'Предстоящих дедлайнов нет'}</span>
+      </span>
+      <span className={`task-count${!pending.length && subject.tasks.length ? ' is-done' : ''}`}
+        title="Открытые задачи / всего задач">{pending.length}/{subject.tasks.length}</span>
+      <span className="chevron" aria-hidden="true" />
+    </summary>
+    <div className="subject-body">
+      {subject.tasks.length ? <ul className="task-list">{subject.tasks.map((task) => {
+        const late = !task.done && task.due !== null && task.due <= now;
+        const milestone = task.done && finalTask?.subjectId === subject.id && finalTask.taskId === task.id;
+        return <li key={task.id} className={`task${task.done ? ' is-done' : ''}${milestone ? ' milestone' : ''}`}>
+          <label className="task-check">
+            <input id={taskAnchor(subject.id, task.id)} type="checkbox" checked={task.done}
+              onChange={(event) => onToggleTask(subject, task, event.currentTarget.checked)} />
+            <span className="task-name">{task.name}</span>
+          </label>
+          <div className="task-meta">
+            {task.due === null ? <span>Без дедлайна</span>
+              : <time dateTime={new Date(task.due).toISOString()}>{formatDeadline(task.due)}</time>}
+            <span className="minutes">{task.minutes} мин</span>
+            {late && <span className="late">Просрочено</span>}
+          </div>
+          <div className="task-actions">
+            <button type="button" className="edit-task" aria-label={`Изменить задачу «${task.name}»`}
+              onClick={() => onEditTask(subject, task)}>Изменить</button>
+            <button type="button" className="delete-task" aria-label={`Удалить задачу «${task.name}»`}
+              onClick={() => onDeleteTask(subject, task)}>Удалить</button>
+          </div>
+        </li>;
+      })}</ul> : <p className="no-tasks">Задач пока нет.</p>}
+      <div className="actions">
+        <button ref={addButton} type="button" aria-expanded={adding} aria-controls={formId}
+          onClick={() => setAdding(!adding)}>+ Задача</button>
+        <button type="button" disabled={!pending.length} onClick={() => onFinish(subject)}>Закрыть все</button>
+        <button type="button" className="delete-subject" onClick={() => onDeleteSubject(subject)}>Удалить предмет</button>
+      </div>
+      <div id={formId}>{adding && <TaskForm onCancel={closeForm} onSave={(fields) => {
+        if (!onAddTask(subject, fields)) return false;
+        closeForm();
+        return true;
+      }} />}</div>
+    </div>
+  </details>;
+}
+
+export function SubjectBoard({ subjects, onAddSubject, ...cardProps }: Props) {
+  const [adding, setAdding] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const formId = useId();
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const field = event.currentTarget.elements.namedItem('name') as HTMLInputElement;
+    const name = field.value.trim();
+    if (!name) {
+      field.setCustomValidity('Введите название.');
+      field.reportValidity();
+      return;
+    }
+    if (onAddSubject(name)) setAdding(false);
+  }
+
+  return <section className="subjects" aria-labelledby="subjects-title">
+    <div className="section-heading">
+      <h2 id="subjects-title">Предметы</h2>
+      <button ref={addButton} id="add-subject" className="primary" type="button" aria-expanded={adding}
+        aria-controls={formId} onClick={() => setAdding(!adding)}>+ Предмет</button>
+    </div>
+    <div id={formId}>{adding && <form className="editor" onSubmit={submit}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          setAdding(false);
+          addButton.current?.focus();
+        }
+      }}>
+      <label>Название предмета
+        <input name="name" required maxLength={100} autoFocus placeholder="Например, история"
+          onInput={(event) => event.currentTarget.setCustomValidity('')} />
+      </label>
+      <button className="primary" type="submit">Добавить предмет</button>
+    </form>}</div>
+    {subjects.length === 0 && <p className="empty">Добавь первый предмет, чтобы записать задачи и сроки.</p>}
+    {subjects.map((subject) => <SubjectCard key={subject.id} subject={subject} {...cardProps} />)}
+  </section>;
+}

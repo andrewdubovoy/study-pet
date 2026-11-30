@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  addSubject, addTask, deleteSubject, deleteTask, editTask, finishSubject, mergeSubjects,
+  toggleTask, undoLatest, useTracker, type Subject, type Task, type TrackerState,
+} from '@/entities/tracker';
+import { DataTransfer } from '@/features/data-transfer';
+import { EditTaskDialog } from '@/features/task-editor';
+import { ThemeToggle } from '@/features/theme';
+import { endOfDay } from '@/shared/lib/dates';
+import { Agenda } from '@/widgets/agenda';
+import { Pet } from '@/widgets/pet';
+import { SubjectBoard, subjectAnchor, taskAnchor } from '@/widgets/subject-board';
+
+type Celebration = { kind: 'all' | 'task'; subjectId: string; taskId: string; cycle: number };
+type Focus = { subjectId: string; taskId?: string } | { target: 'undo' | 'add-subject' };
+
+function useClock(subjects: Subject[]) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    let next = endOfDay(now);
+    for (const { tasks } of subjects) {
+      for (const { done, due } of tasks) {
+        if (!done && due !== null && due > now) next = Math.min(next, due);
+      }
+    }
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()));
+    function onShow() {
+      if (!document.hidden) setNow(Date.now());
+    }
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, [now, subjects]);
+  return { now, refresh: () => setNow(Date.now()) };
+}
+
+export function TrackerPage() {
+  const { data, error, commit } = useTracker();
+  const { subjects, undo } = data;
+  const { now, refresh } = useClock(subjects);
+  const [editing, setEditing] = useState<{ subject: Subject; task: Task }>();
+  const [celebration, setCelebration] = useState<Celebration>();
+  const [focus, setFocus] = useState<Focus>();
+  const cycle = useRef(0);
+  const pending = subjects.some(({ tasks }) => tasks.some(({ done }) => !done));
+  const currentCelebration = celebration?.kind === 'all' && pending ? undefined : celebration;
+
+  useEffect(() => {
+    if (!currentCelebration) return;
+    const timer = setTimeout(() => setCelebration(undefined), currentCelebration.kind === 'all' ? 1800 : 850);
+    return () => clearTimeout(timer);
+  }, [currentCelebration]);
+
+  useEffect(() => {
+    if (!focus) return;
+    if ('target' in focus) {
+      document.getElementById(focus.target)?.focus();
+    } else {
+      const card = document.getElementById(subjectAnchor(focus.subjectId)) as HTMLDetailsElement | null;
+      if (card && focus.taskId) {
+        card.open = true;
+        const checkbox = document.getElementById(taskAnchor(focus.subjectId, focus.taskId));
+        checkbox?.focus({ preventScroll: true });
+        checkbox?.scrollIntoView({ block: 'center' });
+      } else {
+        card?.querySelector('summary')?.focus();
+      }
+    }
+  }, [focus]);
+
+  function save(change: (data: TrackerState) => TrackerState) {
+    const next = commit(change);
+    if (next) refresh();
+    return next;
+  }
+
+  function celebrate(next: TrackerState, subjectId: string, taskId: string) {
+    const allDone = next.subjects.every(({ tasks }) => tasks.every(({ done }) => done));
+    setCelebration({ kind: allDone ? 'all' : 'task', subjectId, taskId, cycle: ++cycle.current });
+  }
+
+  function closeSubject(subject: Subject) {
+    const ids = subject.tasks.filter(({ done }) => !done).map(({ id }) => id);
+    const taskId = ids.at(-1);
+    if (!taskId) return;
+    const next = save((current) => finishSubject(current, subject, ids));
+    if (next) {
+      celebrate(next, subject.id, taskId);
+      setFocus({ target: 'undo' });
+    }
+  }
+
+  function removeSubject(subject: Subject) {
+    const message = subject.tasks.length ? `Удалить предмет «${subject.name}» и все его задачи?`
+      : `Удалить предмет «${subject.name}»?`;
+    if (!window.confirm(message)) return;
+    if (!save((current) => deleteSubject(current, subject.id))) return;
+    if (celebration?.subjectId === subject.id) setCelebration(undefined);
+    const index = subjects.findIndex(({ id }) => id === subject.id);
+    const neighbor = subjects[index + 1] ?? subjects[index - 1];
+    setFocus(neighbor ? { subjectId: neighbor.id } : { target: 'add-subject' });
+  }
+
+  return <>
+    <main className="notebook">
+      <div className="toolbar"><ThemeToggle /></div>
+      <Pet pending={pending} celebration={currentCelebration?.kind} cycle={currentCelebration?.cycle} />
+      {error && <p className="storage-error" role="alert">{error}</p>}
+      <Agenda subjects={subjects} now={now} onReveal={(subjectId, taskId) => setFocus({ subjectId, taskId })} />
+      <SubjectBoard subjects={subjects} now={now} finalTask={currentCelebration?.kind === 'all' ? currentCelebration : undefined}
+        onAddSubject={(name) => {
+          const next = save((current) => addSubject(current, name));
+          const added = next?.subjects.at(-1);
+          if (!added) return false;
+          setFocus({ subjectId: added.id });
+          return true;
+        }}
+        onAddTask={(subject, fields) => {
+          const next = save((current) => addTask(current, subject.id, fields));
+          if (next) setCelebration(undefined);
+          return Boolean(next);
+        }}
+        onEditTask={(subject, task) => setEditing({ subject, task })}
+        onToggleTask={(subject, task, done) => {
+          const next = save((current) => toggleTask(current, subject.id, task.id, done));
+          if (next && done) celebrate(next, subject.id, task.id);
+          if (next && !done) setCelebration(undefined);
+        }}
+        onDeleteTask={(subject, task) => {
+          if (!save((current) => deleteTask(current, subject, task.id))) return;
+          if (celebration?.subjectId === subject.id && celebration.taskId === task.id) setCelebration(undefined);
+          setFocus({ target: 'undo' });
+        }}
+        onFinish={closeSubject} onDeleteSubject={removeSubject} />
+      <DataTransfer subjects={subjects} onImport={(incoming) => {
+        const next = save((current) => ({ ...current, subjects: mergeSubjects(current.subjects, incoming) }));
+        if (next) setCelebration(undefined);
+        return Boolean(next);
+      }} />
+    </main>
+    {undo && <div className="undo-bar">
+      <span id="undo-message" role="status">{'removed' in undo
+        ? `Удалена задача «${undo.removed.name}»` : `Закрыто задач: ${undo.ids.length}`}</span>
+      <button id="undo" type="button" onClick={() => {
+        if (!save(undoLatest)) return;
+        setCelebration(undefined);
+        setFocus({ subjectId: undo.subjectId, taskId: 'removed' in undo ? undo.removed.id : undefined });
+      }}>Отменить</button>
+    </div>}
+    {editing && <EditTaskDialog initial={editing.task} onCancel={() => setEditing(undefined)}
+      onSave={(fields) => {
+        if (!save((current) => editTask(current, editing.subject.id, editing.task.id, fields))) return false;
+        setEditing(undefined);
+        return true;
+      }} />}
+  </>;
+}

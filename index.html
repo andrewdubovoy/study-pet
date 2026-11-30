@@ -1,98 +1,23 @@
 <!doctype html>
 <html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fbe8eb">
-  <title>Хвостики — учебные задачи</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
-</head>
-<body>
-  <main class="notebook">
-    <div class="toolbar">
-      <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">
-        <span class="theme-icon" aria-hidden="true">☾</span> Тёмная тема
-      </button>
-    </div>
-    <header class="hero">
-      <div>
-        <p class="eyebrow">Учебный трекер</p>
-        <h1>Хвостики</h1>
-        <p class="intro">Задачи, дедлайны и котик, который радуется твоим успехам.</p>
-        <p id="pet-status" class="pet-status" role="status">Котик дремлет</p>
-      </div>
-      <div class="pet" aria-hidden="true">
-        <div class="pet-screen"><canvas id="cat" width="32" height="22"></canvas></div>
-        <div class="pet-buttons"><i></i><i></i><i></i></div>
-        <span class="spark spark-top">✦</span>
-        <span class="spark spark-left">✧</span>
-        <span class="spark spark-right">✦</span>
-      </div>
-    </header>
-
-    <section class="subjects" aria-labelledby="subjects-title">
-      <div class="section-heading">
-        <h2 id="subjects-title">Предметы</h2>
-        <button id="add-subject" class="primary" type="button" aria-expanded="false" aria-controls="subject-form">+ Предмет</button>
-      </div>
-      <form id="subject-form" class="editor" hidden>
-        <label>Название предмета <input name="name" required maxlength="100" placeholder="Например, история"></label>
-        <button class="primary">Добавить предмет</button>
-      </form>
-      <p id="storage-error" role="alert" hidden>Браузер не смог сохранить изменения. Проверьте доступ к локальному хранилищу.</p>
-      <p id="empty" class="empty">Добавь первый предмет, чтобы записать задачи и сроки.</p>
-      <div id="subject-list"></div>
-    </section>
-  </main>
-
-  <div id="undo-bar" class="undo-bar" hidden>
-    <span id="undo-message" role="status"></span>
-    <button id="undo" type="button">Отменить</button>
-  </div>
-
-  <dialog id="edit-task-dialog" aria-labelledby="edit-task-title">
-    <h2 id="edit-task-title">Изменить задачу</h2>
-  </dialog>
-
-  <template id="subject-template">
-    <details class="subject">
-      <summary>
-        <span class="subject-info">
-          <strong class="subject-name"></strong>
-          <span class="deadline"></span>
-        </span>
-        <span class="task-count" title="Открытые задачи / всего задач"></span>
-        <span class="chevron" aria-hidden="true"></span>
-      </summary>
-      <div class="subject-body">
-        <ul class="task-list"></ul>
-        <p class="no-tasks">Задач пока нет.</p>
-        <div class="actions">
-          <button type="button" class="add-task" aria-expanded="false">+ Задача</button>
-          <button type="button" class="finish">Закрыть все</button>
-          <button type="button" class="delete-subject">Удалить предмет</button>
-        </div>
-      </div>
-    </details>
-  </template>
-  <template id="task-form-template">
-    <form class="editor">
-      <label class="task-name-field">Название задачи <input name="name" required maxlength="160" placeholder="Что нужно сделать?"></label>
-      <label>Дата и время сдачи (необязательно) <input name="due" type="datetime-local"></label>
-      <label>Оценка, мин <input name="minutes" type="number" inputmode="numeric" min="1" step="1" required value="60"></label>
-      <button class="primary" type="submit">Добавить задачу</button>
-    </form>
-  </template>
-  <template id="task-template">
-    <li class="task">
-      <label class="task-check"><input type="checkbox"><span class="task-name"></span></label>
-      <div class="task-meta"><time></time><span class="minutes"></span><span class="late" hidden>Просрочено</span></div>
-      <div class="task-actions">
-        <button type="button" class="edit-task">Изменить</button>
-        <button type="button" class="delete-task">Удалить</button>
-      </div>
-    </li>
-  </template>
-</body>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fbe8eb">
+    <title>Хвостики — учебные задачи</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Для работы «Хвостиков» включите JavaScript.</noscript>
+    <script>
+      if (location.protocol === 'file:') {
+        const exporter = document.createElement('script');
+        exporter.src = './legacy/export.js';
+        document.head.append(exporter);
+      }
+    </script>
+    <script type="module">
+      if (location.protocol !== 'file:') import('/src/app/main.tsx');
+    </script>
+  </body>
 </html>
