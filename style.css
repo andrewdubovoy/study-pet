@@ -103,6 +103,7 @@ summary:hover, .subject[open] > summary { background: #fdf0ed; }
 .task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-left: 29px; }
 .no-tasks, .actions { margin-top: 12px; }
 .actions { flex-wrap: wrap; }
+.delete-subject { margin-inline-start: auto; color: #8d243e; }
 .editor {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));

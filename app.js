@@ -85,6 +85,7 @@ function createSubject(subject) {
   const form = card.querySelector('.task-form');
   const addTask = card.querySelector('.add-task');
   const finish = card.querySelector('.finish');
+  const deleteSubject = card.querySelector('.delete-subject');
   card.querySelector('.subject-name').textContent = subject.name;
   form.id = `tasks-${subject.id}`;
   addTask.setAttribute('aria-controls', form.id);
@@ -114,6 +115,24 @@ function createSubject(subject) {
     celebrate();
     render();
     undoButton.focus();
+  });
+
+  deleteSubject.addEventListener('click', () => {
+    const current = subjectIn(state, subject.id);
+    const message = current.tasks.length
+      ? `Удалить предмет «${current.name}» и все его задачи?`
+      : `Удалить предмет «${current.name}»?`;
+    if (!window.confirm(message)) return;
+    if (!save((data) => {
+      data.subjects = data.subjects.filter((item) => item.id !== subject.id);
+      if (data.undo?.subjectId === subject.id) data.undo = null;
+    })) return;
+
+    const neighbor = card.nextElementSibling || card.previousElementSibling;
+    card.remove();
+    subjectViews.delete(subject.id);
+    render();
+    (neighbor?.querySelector('summary') || addSubject).focus();
   });
 
   subjectList.append(card);
