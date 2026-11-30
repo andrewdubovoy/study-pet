@@ -30,6 +30,8 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
   const addButton = useRef<HTMLButtonElement>(null);
   const formId = useId();
   const pending = subject.tasks.filter((task) => !task.done);
+  const total = subject.tasks.length;
+  const completed = total - pending.length;
   const nearest = pending.reduce((best, task) => task.due !== null && task.due > now ? Math.min(best, task.due) : best, Infinity);
 
   function closeForm() {
@@ -44,8 +46,11 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
         <span className="deadline">{Number.isFinite(nearest)
           ? `Ближайший дедлайн · ${formatDeadline(nearest)}` : 'Предстоящих дедлайнов нет'}</span>
       </span>
-      <span className={`task-count${!pending.length && subject.tasks.length ? ' is-done' : ''}`}
-        title="Открытые задачи / всего задач">{pending.length}/{subject.tasks.length}</span>
+      {total ? <span className={`subject-progress${pending.length ? '' : ' is-done'}`}>
+        <strong>{pending.length ? `${pending.length} открыто` : 'Все готово'}</strong>
+        <progress value={completed} max={total} aria-label="Выполнено задач" />
+        <small>{completed} из {total} сделано</small>
+      </span> : <span className="task-count">Нет задач</span>}
       <span className="chevron" aria-hidden="true" />
     </summary>
     <div className="subject-body">
