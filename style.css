@@ -155,7 +155,16 @@ summary:hover, .subject[open] > summary { background: var(--hover); }
 .subject[open] .chevron { transform: rotate(225deg); }
 .subject-body { padding: 0 13px 13px; }
 .task-list { padding: 0; margin: 6px 0 0; list-style: none; }
-.task { padding: 5px 8px 8px; border: 1px solid transparent; border-bottom-color: var(--divider); border-radius: 10px; }
+.task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 5px 8px 8px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--divider);
+  border-radius: 10px;
+}
 .task + .task { margin-top: 3px; }
 .task.is-done { border-color: var(--success-line); background: var(--success-bg); color: var(--success-ink); }
 .task.milestone { box-shadow: inset 0 0 0 2px var(--success-line); }
@@ -163,7 +172,10 @@ summary:hover, .subject[open] > summary { background: var(--hover); }
 .task-check input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--berry); }
 .task-check input:checked { accent-color: var(--success-ink); }
 .task-check input:checked + span { text-decoration: line-through; }
-.task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-left: 29px; }
+.task-meta { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-left: 29px; }
+.task-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; gap: 4px; }
+.task-actions button { padding-inline: 8px; font-size: .82rem; }
+.delete-task { color: var(--danger); }
 .no-tasks, .actions { margin-top: 12px; }
 .actions { flex-wrap: wrap; }
 .delete-subject { margin-inline-start: auto; color: var(--danger); }
@@ -182,6 +194,18 @@ summary:hover, .subject[open] > summary { background: var(--hover); }
 .editor input { width: 100%; min-width: 0; min-height: 44px; padding: 7px; background: var(--surface); border: 1px solid var(--field-line); border-radius: 8px; }
 .task-name-field { grid-column: 1 / -1; }
 #storage-error { margin: 12px 0; color: var(--danger); }
+dialog {
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: clamp(14px, 4vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--paper);
+}
+dialog::backdrop { background: #180f1b9c; }
+dialog .editor { margin-bottom: 0; }
+.form-error { grid-column: 1 / -1; color: var(--danger); }
 .undo-bar {
   position: fixed;
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -196,6 +220,7 @@ summary:hover, .subject[open] > summary { background: var(--hover); }
   box-shadow: 0 3px 14px #180f1b45;
 }
 .undo-bar button { color: var(--ink); }
+#undo-message { overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: no-preference) {
   button, .chevron { transition: transform 180ms ease; }
@@ -233,4 +258,6 @@ summary:hover, .subject[open] > summary { background: var(--hover); }
   .hero { gap: 10px; }
   .intro { font-size: .9rem; }
   .pet { padding: 14px 9px; }
+  .task { grid-template-columns: minmax(0, 1fr); }
+  .task-actions { grid-column: 1; grid-row: auto; margin: 6px 0 0 29px; }
 }

@@ -11,6 +11,7 @@ const storageError = document.querySelector('#storage-error');
 const undoBar = document.querySelector('#undo-bar');
 const undoButton = document.querySelector('#undo');
 const undoMessage = document.querySelector('#undo-message');
+const editDialog = document.querySelector('#edit-task-dialog');
 const petStatus = document.querySelector('#pet-status');
 const pet = document.querySelector('.pet');
 const cat = document.querySelector('#cat').getContext('2d');
@@ -108,29 +109,92 @@ function fragmentElement(template) {
   return document.querySelector(template).content.firstElementChild.cloneNode(true);
 }
 
+function taskIn(data, subjectId, taskId) {
+  return subjectIn(data, subjectId).tasks.find((task) => task.id === taskId);
+}
+
+function readTask(form) {
+  const name = readName(form);
+  const deadline = form.elements.due.value;
+  const due = deadline ? new Date(deadline).getTime() : null;
+  const minutes = form.elements.minutes.valueAsNumber;
+  if (!name || (due !== null && !Number.isFinite(due))) return null;
+  if (!Number.isSafeInteger(minutes) || minutes < 1) return null;
+  return { name, due, minutes };
+}
+
+function localDateTime(timestamp) {
+  const date = new Date(timestamp);
+  return new Date(timestamp - date.getTimezoneOffset() * 60000).toISOString().slice(0, -8);
+}
+
+const editForm = fragmentElement('#task-form-template');
+const editSave = editForm.querySelector('button');
+const editCancel = document.createElement('button');
+const editError = document.createElement('p');
+let editing;
+editSave.textContent = 'Сохранить';
+editCancel.type = 'button';
+editCancel.textContent = 'Отмена';
+editError.className = 'form-error';
+editError.setAttribute('role', 'alert');
+editError.textContent = 'Не удалось сохранить задачу.';
+editError.hidden = true;
+editForm.append(editCancel, editError);
+editDialog.append(editForm);
+editCancel.addEventListener('click', () => editDialog.close());
+editForm.elements.name.addEventListener('input', () => editForm.elements.name.setCustomValidity(''));
+editForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const fields = readTask(editForm);
+  if (!fields) return;
+  const { subjectId, taskId, dueValue } = editing;
+  if (!save((data) => {
+    const task = taskIn(data, subjectId, taskId);
+    if (editForm.elements.due.value === dueValue) fields.due = task.due;
+    Object.assign(task, fields);
+  })) {
+    editError.hidden = false;
+    return;
+  }
+  editDialog.close();
+  render();
+});
+
+function editTask(subjectId, taskId) {
+  const task = taskIn(state, subjectId, taskId);
+  const { name, due, minutes } = editForm.elements;
+  name.setCustomValidity('');
+  name.value = task.name;
+  due.value = Number.isFinite(task.due) ? localDateTime(task.due) : '';
+  minutes.value = task.minutes;
+  editing = { subjectId, taskId, dueValue: due.value };
+  editError.hidden = true;
+  editDialog.showModal();
+  name.focus();
+}
+
 function createSubject(subject) {
   const card = fragmentElement('#subject-template');
   const summary = card.querySelector('summary');
   const taskList = card.querySelector('.task-list');
-  const form = card.querySelector('.task-form');
+  const form = fragmentElement('#task-form-template');
   const addTask = card.querySelector('.add-task');
   const finish = card.querySelector('.finish');
   const deleteSubject = card.querySelector('.delete-subject');
   card.querySelector('.subject-name').textContent = subject.name;
   form.id = `tasks-${subject.id}`;
+  form.classList.add('task-form');
+  form.hidden = true;
+  card.querySelector('.subject-body').append(form);
   addTask.setAttribute('aria-controls', form.id);
   bindForm(form, addTask);
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const name = readName(form);
-    if (!name) return;
-    const deadline = form.elements.due.value;
-    const due = deadline ? new Date(deadline).getTime() : null;
-    const minutes = form.elements.minutes.valueAsNumber;
-    if (due !== null && !Number.isFinite(due)) return;
-    if (!Number.isSafeInteger(minutes) || minutes < 1) return;
-    const task = { id: Date.now() + '-' + Math.random().toString(36).slice(2), name, due, minutes, done: false };
+    const fields = readTask(form);
+    if (!fields) return;
+    const task = { id: Date.now() + '-' + Math.random().toString(36).slice(2), ...fields, done: false };
     if (!save((data) => subjectIn(data, subject.id).tasks.push(task))) return;
     form.reset();
     showForm(form, addTask, false);
@@ -179,23 +243,34 @@ function createSubject(subject) {
   return view;
 }
 
-function createTask(subjectId, task, view) {
+function createTask(subjectId, task, view, index) {
   const row = fragmentElement('#task-template');
   const checkbox = row.querySelector('input');
   const time = row.querySelector('time');
-  row.querySelector('.task-name').textContent = task.name;
-  row.querySelector('.minutes').textContent = `${task.minutes} мин`;
-  if (Number.isFinite(task.due)) {
-    time.dateTime = new Date(task.due).toISOString();
-    time.textContent = dateFormat.format(task.due);
-  } else {
-    time.replaceWith('Без дедлайна');
-  }
+  const noDeadline = document.createElement('span');
+  noDeadline.textContent = 'Без дедлайна';
+  time.after(noDeadline);
+  const edit = row.querySelector('.edit-task');
+  const remove = row.querySelector('.delete-task');
+  edit.addEventListener('click', () => editTask(subjectId, task.id));
+  remove.addEventListener('click', () => {
+    if (!save((data) => {
+      const tasks = subjectIn(data, subjectId).tasks;
+      const index = tasks.findIndex((item) => item.id === task.id);
+      const [removed] = tasks.splice(index, 1);
+      data.undo = { subjectId, removed, index };
+    })) return;
+    if (milestoneRow === row) clearCelebration();
+    row.remove();
+    view.tasks.delete(task.id);
+    render();
+    undoButton.focus();
+  });
   checkbox.addEventListener('change', () => {
     const done = checkbox.checked;
     const saved = save((data) => {
-      subjectIn(data, subjectId).tasks.find((item) => item.id === task.id).done = done;
-      if (data.undo?.subjectId === subjectId) {
+      taskIn(data, subjectId, task.id).done = done;
+      if (data.undo?.subjectId === subjectId && data.undo.ids) {
         data.undo.ids = data.undo.ids.filter((id) => id !== task.id);
         if (!data.undo.ids.length) data.undo = null;
       }
@@ -203,8 +278,13 @@ function createTask(subjectId, task, view) {
     if (saved && done) celebrate(subjectId, task.id);
     render();
   });
-  view.taskList.append(row);
-  const taskView = { row, checkbox, late: row.querySelector('.late') };
+  view.taskList.insertBefore(row, view.taskList.children[index] || null);
+  const taskView = {
+    row, checkbox, time, noDeadline, edit, remove,
+    name: row.querySelector('.task-name'),
+    minutes: row.querySelector('.minutes'),
+    late: row.querySelector('.late'),
+  };
   view.tasks.set(task.id, taskView);
   return taskView;
 }
@@ -218,10 +298,20 @@ function render() {
     const view = subjectViews.get(subject.id) || createSubject(subject);
     let pending = 0;
     let nearest = Infinity;
-    for (const task of subject.tasks) {
-      const taskView = view.tasks.get(task.id) || createTask(subject.id, task, view);
+    for (const [index, task] of subject.tasks.entries()) {
+      const taskView = view.tasks.get(task.id) || createTask(subject.id, task, view, index);
       const hasDeadline = Number.isFinite(task.due);
       const late = !task.done && hasDeadline && task.due <= now;
+      taskView.name.textContent = task.name;
+      taskView.minutes.textContent = `${task.minutes} мин`;
+      taskView.time.hidden = !hasDeadline;
+      taskView.noDeadline.hidden = hasDeadline;
+      if (hasDeadline) {
+        taskView.time.dateTime = new Date(task.due).toISOString();
+        taskView.time.textContent = dateFormat.format(task.due);
+      }
+      taskView.edit.setAttribute('aria-label', `Изменить задачу «${task.name}»`);
+      taskView.remove.setAttribute('aria-label', `Удалить задачу «${task.name}»`);
       taskView.checkbox.checked = task.done;
       taskView.row.classList.toggle('is-done', task.done);
       taskView.late.hidden = !late;
@@ -241,7 +331,12 @@ function render() {
     deadlineTimer = setTimeout(render, Math.min(2147483647, Math.max(0, nextDeadline - Date.now())));
   }
   undoBar.hidden = !state.undo;
-  const message = state.undo ? `Закрыто задач: ${state.undo.ids.length}` : '';
+  let message = '';
+  if (state.undo) {
+    message = state.undo.removed
+      ? `Удалена задача «${state.undo.removed.name}»`
+      : `Закрыто задач: ${state.undo.ids.length}`;
+  }
   if (undoMessage.textContent !== message) undoMessage.textContent = message;
   const pending = hasOpenTasks();
   if (pending && milestoneRow) clearCelebration();
@@ -263,16 +358,27 @@ subjectForm.addEventListener('submit', (event) => {
 
 undoButton.addEventListener('click', () => {
   if (!state.undo) return;
-  const { subjectId, ids } = state.undo;
+  const { subjectId, ids, removed, index } = state.undo;
   if (!save((data) => {
-    for (const task of subjectIn(data, subjectId).tasks) {
-      if (ids.includes(task.id)) task.done = false;
+    const { tasks } = subjectIn(data, subjectId);
+    if (removed) {
+      tasks.splice(index, 0, removed);
+    } else {
+      for (const task of tasks) {
+        if (ids.includes(task.id)) task.done = false;
+      }
     }
     data.undo = null;
   })) return;
   clearCelebration();
   render();
-  subjectViews.get(subjectId).summary.focus();
+  const view = subjectViews.get(subjectId);
+  if (removed) {
+    view.card.open = true;
+    view.tasks.get(removed.id).checkbox.focus();
+  } else {
+    view.summary.focus();
+  }
 });
 
 function hasOpenTasks() {

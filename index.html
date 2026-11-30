@@ -51,6 +51,10 @@
     <button id="undo" type="button">Отменить</button>
   </div>
 
+  <dialog id="edit-task-dialog" aria-labelledby="edit-task-title">
+    <h2 id="edit-task-title">Изменить задачу</h2>
+  </dialog>
+
   <template id="subject-template">
     <details class="subject">
       <summary>
@@ -69,19 +73,25 @@
           <button type="button" class="finish">Закрыть все</button>
           <button type="button" class="delete-subject">Удалить предмет</button>
         </div>
-        <form class="editor task-form" hidden>
-          <label class="task-name-field">Название задачи <input name="name" required maxlength="160" placeholder="Что нужно сделать?"></label>
-          <label>Дата и время сдачи (необязательно) <input name="due" type="datetime-local"></label>
-          <label>Оценка, мин <input name="minutes" type="number" inputmode="numeric" min="1" step="1" required value="60"></label>
-          <button class="primary">Добавить задачу</button>
-        </form>
       </div>
     </details>
+  </template>
+  <template id="task-form-template">
+    <form class="editor">
+      <label class="task-name-field">Название задачи <input name="name" required maxlength="160" placeholder="Что нужно сделать?"></label>
+      <label>Дата и время сдачи (необязательно) <input name="due" type="datetime-local"></label>
+      <label>Оценка, мин <input name="minutes" type="number" inputmode="numeric" min="1" step="1" required value="60"></label>
+      <button class="primary" type="submit">Добавить задачу</button>
+    </form>
   </template>
   <template id="task-template">
     <li class="task">
       <label class="task-check"><input type="checkbox"><span class="task-name"></span></label>
       <div class="task-meta"><time></time><span class="minutes"></span><span class="late" hidden>Просрочено</span></div>
+      <div class="task-actions">
+        <button type="button" class="edit-task">Изменить</button>
+        <button type="button" class="delete-task">Удалить</button>
+      </div>
     </li>
   </template>
 </body>
