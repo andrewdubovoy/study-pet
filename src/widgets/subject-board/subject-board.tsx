@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { compareTaskOrder, type Subject, type Task, type TaskFields } from '@/entities/tracker';
 import { TaskForm } from '@/features/task-editor';
 import { formatDeadline } from '@/shared/lib/dates';
@@ -28,6 +28,8 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
   Omit<Props, 'subjects' | 'onAddSubject'> & { subject: Subject }) {
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
+  const taskList = useRef<HTMLUListElement>(null);
+  const taskPositions = useRef(new Map<HTMLElement, number>());
   const formId = useId();
   const orderedTasks = [...subject.tasks].sort(compareTaskOrder);
   const pending = subject.tasks.filter((task) => !task.done);
@@ -35,12 +37,34 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
   const completed = total - pending.length;
   const nearest = pending.reduce((best, task) => task.due !== null && task.due > now ? Math.min(best, task.due) : best, Infinity);
 
+  function measureTaskPositions() {
+    const list = taskList.current;
+    return new Map(list?.offsetParent
+      ? Array.from(list.children, (child) => {
+        const row = child as HTMLElement;
+        return [row, row.offsetTop] as const;
+      }) : []);
+  }
+
+  useLayoutEffect(() => {
+    const previous = taskPositions.current;
+    const positions = measureTaskPositions();
+    taskPositions.current = positions;
+    if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+    for (const [row, top] of positions) {
+      const offset = (previous.get(row) ?? top) - top;
+      if (offset) row.animate([{ transform: `translateY(${offset}px)` }, { transform: 'none' }],
+        { duration: 260, easing: 'cubic-bezier(.2, .75, .25, 1)' });
+    }
+  }, [subject.tasks]);
+
   function closeForm() {
     setAdding(false);
     addButton.current?.focus();
   }
 
-  return <details className="subject" id={subjectAnchor(subject.id)}>
+  return <details className="subject" id={subjectAnchor(subject.id)}
+    onToggle={() => { taskPositions.current = measureTaskPositions(); }}>
     <summary>
       <span className="subject-info">
         <strong className="subject-name">{subject.name}</strong>
@@ -55,7 +79,7 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
       <span className="chevron" aria-hidden="true" />
     </summary>
     <div className="subject-body">
-      {total ? <ul className="task-list">{orderedTasks.map((task) => {
+      {total ? <ul className="task-list" ref={taskList}>{orderedTasks.map((task) => {
         const late = !task.done && task.due !== null && task.due <= now;
         const milestone = task.done && finalTask?.subjectId === subject.id && finalTask.taskId === task.id;
         return <li key={task.id} className={`task${task.done ? ' is-done' : ''}${milestone ? ' milestone' : ''}`}>

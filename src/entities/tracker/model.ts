@@ -3,12 +3,13 @@ export type GradeBand = { min: number; max: number; label: string };
 export type TaskPoints = { max: number; earned: number | null; forecast: number | null };
 export type Task = TaskFields & { id: string; done: boolean; points?: TaskPoints };
 export type Subject = { id: string; name: string; tasks: Task[]; gradeScale?: GradeBand[] };
-type Undo = { subjectId: string; ids: string[] } | { subjectId: string; removed: Task; index: number };
+type Undo = { subjectId: string; expiresAt: number } & ({ ids: string[] } | { removed: Task; index: number });
 export type TrackerState = { subjects: Subject[]; undo: Undo | null };
 
 export const storageKey = 'hvostiki-v1';
 export const emptyState: TrackerState = { subjects: [], undo: null };
 export const backupFormat = 'hvostiki';
+export const undoWindowMs = 10_000;
 
 export function compareTaskOrder(a: Task, b: Task) {
   if (a.done !== b.done) return a.done ? 1 : -1;
@@ -69,23 +70,27 @@ function parseSubjects(value: unknown): Subject[] {
   return value;
 }
 
-export function readTracker(raw: string): TrackerState {
+export function readTracker(raw: string, now = Date.now()): TrackerState {
   const value: unknown = JSON.parse(raw);
   if (!isRecord(value)) throw new Error('Некорректные данные трекера.');
   const subjects = parseSubjects(value.subjects);
   const undo = value.undo;
   if (isRecord(undo) && typeof undo.subjectId === 'string') {
+    const expiresAt = undo.expiresAt === undefined ? now + undoWindowMs : undo.expiresAt;
+    if (typeof expiresAt !== 'number' || !Number.isSafeInteger(expiresAt) || expiresAt <= now) {
+      return { subjects, undo: null };
+    }
     const subject = subjects.find((item) => item.id === undo.subjectId);
     if (subject) {
       if (Array.isArray(undo.ids)) {
         const savedIds: unknown[] = undo.ids;
         const ids = subject.tasks.filter((task) => task.done && savedIds.includes(task.id)).map(({ id }) => id);
-        if (ids.length) return { subjects, undo: { subjectId: subject.id, ids } };
+        if (ids.length) return { subjects, undo: { subjectId: subject.id, ids, expiresAt } };
       }
       const { removed, index } = undo;
       if (isTask(removed) && typeof index === 'number' && Number.isSafeInteger(index) && index >= 0
         && !subject.tasks.some(({ id }) => id === removed.id)) {
-        return { subjects, undo: { subjectId: subject.id, removed, index } };
+        return { subjects, undo: { subjectId: subject.id, removed, index, expiresAt } };
       }
     }
   }
@@ -148,16 +153,16 @@ export function toggleTask(state: TrackerState, subjectId: string, taskId: strin
   }));
   if (next.undo?.subjectId === subjectId && 'ids' in next.undo) {
     const ids = next.undo.ids.filter((id) => id !== taskId);
-    next.undo = ids.length ? { subjectId, ids } : null;
+    next.undo = ids.length ? { ...next.undo, ids } : null;
   }
   return next;
 }
 
-export function finishSubject(state: TrackerState, subject: Subject, ids: string[]) {
+export function finishSubject(state: TrackerState, subject: Subject, ids: string[], now = Date.now()) {
   const next = updateSubject(state, subject.id, (item) => ({
     ...item, tasks: item.tasks.map((task) => ({ ...task, done: true })),
   }));
-  return { ...next, undo: { subjectId: subject.id, ids } };
+  return { ...next, undo: { subjectId: subject.id, ids, expiresAt: now + undoWindowMs } };
 }
 
 export function deleteSubject(state: TrackerState, subjectId: string): TrackerState {
@@ -167,19 +172,20 @@ export function deleteSubject(state: TrackerState, subjectId: string): TrackerSt
   };
 }
 
-export function deleteTask(state: TrackerState, subject: Subject, taskId: string) {
+export function deleteTask(state: TrackerState, subject: Subject, taskId: string, now = Date.now()) {
   const index = subject.tasks.findIndex(({ id }) => id === taskId);
   const removed = subject.tasks[index];
   if (!removed) return state;
   const next = updateSubject(state, subject.id, (item) => ({
     ...item, tasks: item.tasks.filter(({ id }) => id !== taskId),
   }));
-  return { ...next, undo: { subjectId: subject.id, removed, index } };
+  return { ...next, undo: { subjectId: subject.id, removed, index, expiresAt: now + undoWindowMs } };
 }
 
-export function undoLatest(state: TrackerState): TrackerState {
+export function undoLatest(state: TrackerState, now = Date.now()): TrackerState {
   const undo = state.undo;
   if (!undo) return state;
+  if (undo.expiresAt <= now) return { ...state, undo: null };
   const next = updateSubject(state, undo.subjectId, (subject) => {
     const tasks = [...subject.tasks];
     if ('removed' in undo) {

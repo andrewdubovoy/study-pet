@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   addSubject, addTask, deleteSubject, deleteTask, editTask, finishSubject, mergeSubjects,
-  toggleTask, undoLatest, useTracker, type Subject, type Task, type TrackerState,
+  toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TrackerState,
 } from '@/entities/tracker';
 import { DataTransfer } from '@/features/data-transfer';
 import { EditTaskDialog } from '@/features/task-editor';
@@ -13,6 +13,21 @@ import { SubjectBoard, subjectAnchor, taskAnchor } from '@/widgets/subject-board
 
 type Celebration = { kind: 'all' | 'task'; subjectId: string; taskId: string; cycle: number };
 type Focus = { subjectId: string; taskId?: string } | { target: 'undo' | 'add-subject' };
+type Undo = NonNullable<TrackerState['undo']>;
+
+function UndoToast({ undo, onUndo }: { undo: Undo; onUndo: () => void }) {
+  const [remaining] = useState(() => Math.max(0, Math.min(undoWindowMs, undo.expiresAt - Date.now())));
+  const timing = {
+    '--undo-window': `${undoWindowMs}ms`,
+    '--undo-remaining': `${remaining}ms`,
+  } as CSSProperties;
+
+  return <div className="undo-bar" style={timing}>
+    <span id="undo-message" role="status">{'removed' in undo
+      ? `Удалена задача «${undo.removed.name}»` : `Закрыто задач: ${undo.ids.length}`}</span>
+    <button id="undo" type="button" onClick={onUndo}>Отменить</button>
+  </div>;
+}
 
 function useClock(subjects: Subject[]) {
   const [now, setNow] = useState(Date.now);
@@ -37,7 +52,7 @@ function useClock(subjects: Subject[]) {
 }
 
 export function TrackerPage() {
-  const { data, error, commit } = useTracker();
+  const { data, error, commit, expireUndo } = useTracker();
   const { subjects, undo } = data;
   const { now, refresh } = useClock(subjects);
   const [editing, setEditing] = useState<{ subject: Subject; task: Task }>();
@@ -52,6 +67,22 @@ export function TrackerPage() {
     const timer = setTimeout(() => setCelebration(undefined), currentCelebration.kind === 'all' ? 1800 : 850);
     return () => clearTimeout(timer);
   }, [currentCelebration]);
+
+  useEffect(() => {
+    if (!undo) return;
+    function dismiss() {
+      if (!undo || Date.now() < undo.expiresAt || !expireUndo(undo)) return;
+      if (document.activeElement?.id === 'undo') {
+        document.getElementById(subjectAnchor(undo.subjectId))?.querySelector('summary')?.focus();
+      }
+    }
+    const timer = setTimeout(dismiss, Math.max(0, undo.expiresAt - Date.now()));
+    document.addEventListener('visibilitychange', dismiss);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', dismiss);
+    };
+  }, [undo, expireUndo]);
 
   useEffect(() => {
     if (!focus) return;
@@ -140,15 +171,12 @@ export function TrackerPage() {
         return Boolean(next);
       }} />
     </main>
-    {undo && <div className="undo-bar">
-      <span id="undo-message" role="status">{'removed' in undo
-        ? `Удалена задача «${undo.removed.name}»` : `Закрыто задач: ${undo.ids.length}`}</span>
-      <button id="undo" type="button" onClick={() => {
-        if (!save(undoLatest)) return;
-        setCelebration(undefined);
-        setFocus({ subjectId: undo.subjectId, taskId: 'removed' in undo ? undo.removed.id : undefined });
-      }}>Отменить</button>
-    </div>}
+    {undo && <UndoToast key={undo.expiresAt} undo={undo} onUndo={() => {
+      const clickedAt = Date.now();
+      if (clickedAt >= undo.expiresAt || !save((current) => undoLatest(current, clickedAt))) return;
+      setCelebration(undefined);
+      setFocus({ subjectId: undo.subjectId, taskId: 'removed' in undo ? undo.removed.id : undefined });
+    }} />}
     {editing && <EditTaskDialog initial={editing.task} onCancel={() => setEditing(undefined)}
       onSave={(fields) => {
         if (!save((current) => editTask(current, editing.subject.id, editing.task.id, fields))) return false;

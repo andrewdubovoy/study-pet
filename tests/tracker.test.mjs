@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   compareTaskOrder, deleteTask, editTask, exportBackup, finishSubject, mergeSubjects,
-  readBackup, readTracker, toggleTask, undoLatest,
+  readBackup, readTracker, toggleTask, undoLatest, undoWindowMs,
 } from '../src/entities/tracker/model.ts';
 
 const pending = { id: 'one', name: 'Лабораторная', due: null, minutes: 60, done: false };
@@ -33,6 +33,20 @@ test('edit and deletion undo preserve time, deadline, completion and task order'
   assert.equal(edited.subjects[0].tasks[1].done, true);
   const removed = deleteTask(edited, edited.subjects[0], finished.id);
   assert.deepEqual(undoLatest(readTracker(JSON.stringify(removed))), edited);
+});
+
+test('undo expires ten seconds after deletion or bulk completion, including after reload', () => {
+  const now = 1000;
+  const expiresAt = now + 10_000;
+  assert.equal(undoWindowMs, 10_000);
+
+  for (const changed of [deleteTask(state, subject, pending.id, now), finishSubject(state, subject, [pending.id], now)]) {
+    const stored = JSON.stringify(changed);
+    assert.equal(changed.undo.expiresAt, expiresAt);
+    assert.deepEqual(undoLatest(readTracker(stored, expiresAt - 1), expiresAt - 1), state);
+    assert.deepEqual(readTracker(stored, expiresAt), { ...changed, undo: null });
+    assert.deepEqual(undoLatest(changed, expiresAt), { ...changed, undo: null });
+  }
 });
 
 test('backups preserve optional ratings and merge without overwriting local edits', () => {
