@@ -10,6 +10,8 @@ type Props = {
 
 export function TaskForm({ initial, onSave, onCancel }: Props) {
   const [saveError, setSaveError] = useState(false);
+  const [pointsError, setPointsError] = useState('');
+  const pointsDisclosure = useRef<HTMLDetailsElement>(null);
   const dueValue = initial?.due != null ? localDateTime(initial.due) : '';
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -28,7 +30,21 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
       : dueInput.value ? new Date(dueInput.value).getTime() : null;
     if (due !== null && !Number.isFinite(due)) return;
     if (!Number.isSafeInteger(minutes) || minutes < 1) return;
-    setSaveError(!onSave({ name, due, minutes }));
+    const max = form.querySelector<HTMLInputElement>('[name="points-max"]')!.valueAsNumber;
+    const earned = form.querySelector<HTMLInputElement>('[name="points-earned"]')!.valueAsNumber;
+    const forecast = form.querySelector<HTMLInputElement>('[name="points-forecast"]')!.valueAsNumber;
+    const hasMaximum = Number.isFinite(max);
+    let points: TaskFields['points'];
+    if (hasMaximum) {
+      points = { max, earned: Number.isFinite(earned) ? earned : null, forecast: Number.isFinite(forecast) ? forecast : null };
+    }
+    if ((!hasMaximum && (Number.isFinite(earned) || Number.isFinite(forecast))) || earned > max || forecast > max) {
+      if (pointsDisclosure.current) pointsDisclosure.current.open = true;
+      setPointsError(hasMaximum ? 'Полученный и ожидаемый баллы должны быть не выше максимума.' : 'Укажи максимальный балл.');
+      return;
+    }
+    setPointsError('');
+    setSaveError(!onSave({ name, due, minutes, points }));
   }
 
   return (
@@ -47,6 +63,19 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
         <input name="minutes" type="number" inputMode="numeric" min={1} max={Number.MAX_SAFE_INTEGER}
           step={1} required defaultValue={initial?.minutes ?? 60} />
       </label>
+      <details className="task-points-form" ref={pointsDisclosure} open={Boolean(initial?.points)}>
+        <summary>Баллы за задачу</summary>
+        <div className="points-fields" onInput={() => setPointsError('')}
+          onInvalid={() => { if (pointsDisclosure.current) pointsDisclosure.current.open = true; }}>
+          <label>Максимум<input name="points-max" type="number" min={0} step="any"
+            defaultValue={initial?.points?.max} /></label>
+          <label>Получено<input name="points-earned" type="number" min={0} step="any"
+            defaultValue={initial?.points?.earned ?? undefined} /></label>
+          <label>Ожидается<input name="points-forecast" type="number" min={0} step="any"
+            defaultValue={initial?.points?.forecast ?? undefined} /></label>
+          {pointsError && <p className="form-error" role="alert">{pointsError}</p>}
+        </div>
+      </details>
       <button className="primary" type="submit">{initial ? 'Сохранить' : 'Добавить задачу'}</button>
       {initial && <button type="button" onClick={onCancel}>Отмена</button>}
       {saveError && <p className="form-error" role="alert">Не удалось сохранить задачу.</p>}

@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { compareTaskOrder, type Subject, type Task, type TaskFields } from '@/entities/tracker';
+import { compareTaskOrder, formatPoints, summarizeRating, type Subject, type Task, type TaskFields } from '@/entities/tracker';
 import { TaskForm } from '@/features/task-editor';
 import { formatDeadline } from '@/shared/lib/dates';
+import { RatingSummary } from './rating-summary';
 
 export function subjectAnchor(subjectId: string) {
   return `subject-${subjectId}`;
@@ -22,9 +23,10 @@ type Props = {
   onDeleteTask: (subject: Subject, task: Task) => void;
   onFinish: (subject: Subject) => void;
   onDeleteSubject: (subject: Subject) => void;
+  onEditScale: (subject: Subject) => void;
 };
 
-function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleTask, onDeleteTask, onFinish, onDeleteSubject }:
+function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleTask, onDeleteTask, onFinish, onDeleteSubject, onEditScale }:
   Omit<Props, 'subjects' | 'onAddSubject'> & { subject: Subject }) {
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -35,6 +37,7 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
   const pending = subject.tasks.filter((task) => !task.done);
   const total = subject.tasks.length;
   const completed = total - pending.length;
+  const rating = summarizeRating(subject.tasks, subject.gradeScale);
   const nearest = pending.reduce((best, task) => task.due !== null && task.due > now ? Math.min(best, task.due) : best, Infinity);
 
   function measureTaskPositions() {
@@ -70,6 +73,7 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
         <strong className="subject-name">{subject.name}</strong>
         <span className="deadline">{Number.isFinite(nearest)
           ? `Ближайший дедлайн · ${formatDeadline(nearest)}` : 'Предстоящих дедлайнов нет'}</span>
+        {rating.grade && <span className="subject-grade">Прогноз · {rating.grade}</span>}
       </span>
       {total ? <span className={`subject-progress${pending.length ? '' : ' is-done'}`}>
         <strong>{pending.length ? `${pending.length} открыто` : 'Все готово'}</strong>
@@ -79,9 +83,12 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
       <span className="chevron" aria-hidden="true" />
     </summary>
     <div className="subject-body">
+      {(subject.gradeScale || rating.rated > 0) &&
+        <RatingSummary subject={subject} rating={rating} onEdit={() => onEditScale(subject)} />}
       {total ? <ul className="task-list" ref={taskList}>{orderedTasks.map((task) => {
         const late = !task.done && task.due !== null && task.due <= now;
         const milestone = task.done && finalTask?.subjectId === subject.id && finalTask.taskId === task.id;
+        const effectivePoints = task.points?.earned ?? task.points?.forecast;
         return <li key={task.id} className={`task${task.done ? ' is-done' : ''}${milestone ? ' milestone' : ''}`}>
           <label className="task-check">
             <input id={taskAnchor(subject.id, task.id)} type="checkbox" checked={task.done}
@@ -92,6 +99,12 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
             {task.due === null ? <span>Без дедлайна</span>
               : <time dateTime={new Date(task.due).toISOString()}>{formatDeadline(task.due)}</time>}
             <span className="minutes">{task.minutes} мин</span>
+            {task.points && <span className="task-points">
+              <span>{task.points.earned !== null ? 'Получено' : task.points.forecast !== null ? 'Ожидается' : 'Максимум'} </span>
+              {effectivePoints != null
+                ? `${formatPoints(effectivePoints)} / ${formatPoints(task.points.max)}`
+                : formatPoints(task.points.max)} балл.
+            </span>}
             {late && <span className="late">Просрочено</span>}
           </div>
           <div className="task-actions">
@@ -113,6 +126,8 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
         closeForm();
         return true;
       }} />}</div>
+      {!subject.gradeScale && rating.rated === 0 &&
+        <button type="button" className="rating-entry" onClick={() => onEditScale(subject)}>Настроить шкалу оценок</button>}
     </div>
   </details>;
 }

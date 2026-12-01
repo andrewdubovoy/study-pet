@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   addSubject, addTask, deleteSubject, deleteTask, editTask, finishSubject, mergeSubjects,
-  toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TrackerState,
+  setGradeScale, toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TrackerState,
 } from '@/entities/tracker';
 import { DataTransfer } from '@/features/data-transfer';
+import { GradeScaleDialog } from '@/features/grade-scale';
 import { EditTaskDialog } from '@/features/task-editor';
 import { ThemeToggle } from '@/features/theme';
 import { endOfDay } from '@/shared/lib/dates';
@@ -57,10 +58,12 @@ export function TrackerPage() {
   const { subjects, undo } = data;
   const { now, refresh } = useClock(subjects);
   const [editing, setEditing] = useState<{ subject: Subject; task: Task }>();
+  const [scaleSubjectId, setScaleSubjectId] = useState<string>();
   const [celebration, setCelebration] = useState<Celebration>();
   const [focus, setFocus] = useState<Focus>();
   const cycle = useRef(0);
   const pending = subjects.some(({ tasks }) => tasks.some(({ done }) => !done));
+  const scaleSubject = subjects.find(({ id }) => id === scaleSubjectId);
   const currentCelebration = celebration?.kind === 'all' && pending ? undefined : celebration;
 
   useEffect(() => {
@@ -174,7 +177,7 @@ export function TrackerPage() {
           if (celebration?.subjectId === subject.id && celebration.taskId === task.id) setCelebration(undefined);
           setFocus({ target: 'undo' });
         }}
-        onFinish={closeSubject} onDeleteSubject={removeSubject} />
+        onFinish={closeSubject} onDeleteSubject={removeSubject} onEditScale={(subject) => setScaleSubjectId(subject.id)} />
       </div>
       <DataTransfer subjects={subjects} onImport={(incoming) => {
         const next = save((current) => ({ ...current, subjects: mergeSubjects(current.subjects, incoming) }));
@@ -192,6 +195,12 @@ export function TrackerPage() {
       onSave={(fields) => {
         if (!save((current) => editTask(current, editing.subject.id, editing.task.id, fields))) return false;
         setEditing(undefined);
+        return true;
+      }} />}
+    {scaleSubject && <GradeScaleDialog subject={scaleSubject.name} current={scaleSubject.gradeScale}
+      onCancel={() => setScaleSubjectId(undefined)} onSave={(scale) => {
+        if (!save((current) => setGradeScale(current, scaleSubject.id, scale))) return false;
+        setScaleSubjectId(undefined);
         return true;
       }} />}
   </>;

@@ -1,7 +1,7 @@
-export type TaskFields = { name: string; due: number | null; minutes: number };
 export type GradeBand = { min: number; max: number; label: string };
 export type TaskPoints = { max: number; earned: number | null; forecast: number | null };
-export type Task = TaskFields & { id: string; done: boolean; points?: TaskPoints };
+export type TaskFields = { name: string; due: number | null; minutes: number; points?: TaskPoints };
+export type Task = TaskFields & { id: string; done: boolean };
 export type Subject = { id: string; name: string; tasks: Task[]; gradeScale?: GradeBand[] };
 type Undo = { subjectId: string; expiresAt: number } & ({ ids: string[] } | { removed: Task; index: number });
 export type TrackerState = { subjects: Subject[]; undo: Undo | null };
@@ -37,7 +37,7 @@ function validPoints(value: unknown) {
   return [value.earned, value.forecast].every((score) => score === null || (isScore(score) && score <= max));
 }
 
-function validGradeScale(value: unknown) {
+export function isGradeScale(value: unknown): value is GradeBand[] {
   if (!Array.isArray(value) || !value.length) return false;
   if (!value.every((band): band is GradeBand => isRecord(band) && isScore(band.min) && isScore(band.max)
     && band.min <= band.max && isText(band.label, 100))) return false;
@@ -60,7 +60,7 @@ function uniqueIds(items: { id: string }[]) {
 function isSubject(value: unknown): value is Subject {
   return isRecord(value) && isText(value.id, 128) && isText(value.name, 100)
     && Array.isArray(value.tasks) && value.tasks.every(isTask) && uniqueIds(value.tasks)
-    && (value.gradeScale === undefined || validGradeScale(value.gradeScale));
+    && (value.gradeScale === undefined || isGradeScale(value.gradeScale));
 }
 
 function parseSubjects(value: unknown): Subject[] {
@@ -133,6 +133,10 @@ export function addSubject(state: TrackerState, name: string): TrackerState {
 
 function updateSubject(state: TrackerState, id: string, update: (subject: Subject) => Subject): TrackerState {
   return { ...state, subjects: state.subjects.map((subject) => subject.id === id ? update(subject) : subject) };
+}
+
+export function setGradeScale(state: TrackerState, subjectId: string, gradeScale?: GradeBand[]) {
+  return updateSubject(state, subjectId, (subject) => ({ ...subject, gradeScale }));
 }
 
 export function addTask(state: TrackerState, subjectId: string, fields: TaskFields) {
