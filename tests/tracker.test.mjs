@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   compareTaskOrder, completeTaskWithUndo, deleteTask, editTask, exportBackup, finishSubject, mergeSubjects,
-  readBackup, readTracker, toggleTask, undoLatest, undoWindowMs,
+  readBackup, readTracker, renameSubject, toggleTask, undoLatest, undoWindowMs,
 } from '../src/entities/tracker/model.ts';
 
 const pending = { id: 'one', name: 'Лабораторная', due: null, minutes: 60, done: false };
@@ -54,6 +54,14 @@ test('quick completion can be undone without affecting other tasks', () => {
   assert.equal(completed.subjects[0].tasks[0].done, true);
   assert.equal(completeTaskWithUndo(completed, subject.id, pending.id, 2000), completed);
   assert.deepEqual(undoLatest(completed, 3000), state);
+});
+
+test('renaming a subject preserves its identity, tasks, scale and pending undo', () => {
+  const rated = { ...subject, gradeScale: [{ min: 0, max: 100, label: 'Зачёт' }] };
+  const before = completeTaskWithUndo({ ...state, subjects: [rated] }, rated.id, pending.id, 1000);
+  const renamed = renameSubject(before, rated.id, 'Прикладная статистика');
+  assert.deepEqual(renamed.subjects[0], { ...before.subjects[0], name: 'Прикладная статистика' });
+  assert.deepEqual(readTracker(JSON.stringify(renamed), 1000), renamed);
 });
 
 test('backups preserve optional ratings and merge without overwriting local edits', () => {

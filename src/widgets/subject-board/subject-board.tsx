@@ -17,6 +17,7 @@ type Props = {
   now: number;
   finalTask?: { subjectId: string; taskId: string };
   onAddSubject: (name: string) => boolean;
+  onRenameSubject: (subject: Subject, name: string) => boolean;
   onAddTask: (subject: Subject, fields: TaskFields) => boolean;
   onEditTask: (subject: Subject, task: Task) => void;
   onToggleTask: (subject: Subject, task: Task, done: boolean) => void;
@@ -26,13 +27,49 @@ type Props = {
   onEditScale: (subject: Subject) => void;
 };
 
-function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleTask, onDeleteTask, onFinish, onDeleteSubject, onEditScale }:
+function SubjectNameForm({ initial, onSave, onCancel }: {
+  initial?: string;
+  onSave: (name: string) => boolean;
+  onCancel: () => void;
+}) {
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const field = event.currentTarget.elements.namedItem('name') as HTMLInputElement;
+    const name = field.value.trim();
+    if (!name) {
+      field.setCustomValidity('Введите название.');
+      field.reportValidity();
+      return;
+    }
+    if (onSave(name)) onCancel();
+  }
+
+  return <form className="editor" onSubmit={submit}
+    onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCancel();
+      }
+    }}>
+    <label>Название предмета
+      <input name="name" required maxLength={100} autoFocus defaultValue={initial} placeholder="Например, история"
+        onInput={(event) => event.currentTarget.setCustomValidity('')} />
+    </label>
+    <button className="primary" type="submit">{initial ? 'Сохранить' : 'Добавить предмет'}</button>
+    {initial && <button type="button" onClick={onCancel}>Отмена</button>}
+  </form>;
+}
+
+function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleTask, onDeleteTask, onFinish, onDeleteSubject, onEditScale, onRenameSubject }:
   Omit<Props, 'subjects' | 'onAddSubject'> & { subject: Subject }) {
   const [adding, setAdding] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
+  const renameButton = useRef<HTMLButtonElement>(null);
   const taskList = useRef<HTMLUListElement>(null);
   const taskPositions = useRef(new Map<HTMLElement, number>());
   const formId = useId();
+  const renameFormId = useId();
   const orderedTasks = [...subject.tasks].sort(compareTaskOrder);
   const pending = subject.tasks.filter((task) => !task.done);
   const total = subject.tasks.length;
@@ -119,7 +156,6 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
         <button ref={addButton} type="button" aria-expanded={adding} aria-controls={formId}
           onClick={() => setAdding(!adding)}>+ Задача</button>
         <button type="button" disabled={!pending.length} onClick={() => onFinish(subject)}>Закрыть все</button>
-        <button type="button" className="delete-subject" onClick={() => onDeleteSubject(subject)}>Удалить предмет</button>
       </div>
       <div id={formId}>{adding && <TaskForm onCancel={closeForm} onSave={(fields) => {
         if (!onAddTask(subject, fields)) return false;
@@ -128,6 +164,19 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
       }} />}</div>
       {!subject.gradeScale && rating.rated === 0 &&
         <button type="button" className="rating-entry" onClick={() => onEditScale(subject)}>Настроить шкалу оценок</button>}
+      <details className="subject-settings" onToggle={(event) => { if (!event.currentTarget.open) setRenaming(false); }}>
+        <summary>Настройки предмета <span className="chevron" aria-hidden="true" /></summary>
+        <div className="settings-actions">
+          <button type="button" ref={renameButton} aria-expanded={renaming} aria-controls={renameFormId}
+            onClick={() => setRenaming(!renaming)}>Переименовать</button>
+          <button type="button" className="delete-subject" onClick={() => onDeleteSubject(subject)}>Удалить предмет</button>
+        </div>
+        <div id={renameFormId}>{renaming && <SubjectNameForm initial={subject.name}
+          onSave={(name) => onRenameSubject(subject, name)} onCancel={() => {
+            setRenaming(false);
+            renameButton.current?.focus();
+          }} />}</div>
+      </details>
     </div>
   </details>;
 }
@@ -137,37 +186,16 @@ export function SubjectBoard({ subjects, onAddSubject, ...cardProps }: Props) {
   const addButton = useRef<HTMLButtonElement>(null);
   const formId = useId();
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const field = event.currentTarget.elements.namedItem('name') as HTMLInputElement;
-    const name = field.value.trim();
-    if (!name) {
-      field.setCustomValidity('Введите название.');
-      field.reportValidity();
-      return;
-    }
-    if (onAddSubject(name)) setAdding(false);
-  }
-
   return <section className="subjects" aria-labelledby="subjects-title">
     <div className="section-heading">
       <h2 id="subjects-title">Предметы</h2>
       <button ref={addButton} id="add-subject" className="primary" type="button" aria-expanded={adding}
         aria-controls={formId} onClick={() => setAdding(!adding)}>+ Предмет</button>
     </div>
-    <div id={formId}>{adding && <form className="editor" onSubmit={submit}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          setAdding(false);
-          addButton.current?.focus();
-        }
-      }}>
-      <label>Название предмета
-        <input name="name" required maxLength={100} autoFocus placeholder="Например, история"
-          onInput={(event) => event.currentTarget.setCustomValidity('')} />
-      </label>
-      <button className="primary" type="submit">Добавить предмет</button>
-    </form>}</div>
+    <div id={formId}>{adding && <SubjectNameForm onSave={onAddSubject} onCancel={() => {
+      setAdding(false);
+      addButton.current?.focus();
+    }} />}</div>
     {subjects.length === 0 && <p className="empty">Добавь первый предмет, чтобы записать задачи и сроки.</p>}
     {subjects.map((subject) => <SubjectCard key={subject.id} subject={subject} {...cardProps} />)}
   </section>;

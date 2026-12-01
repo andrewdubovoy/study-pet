@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { TaskFields } from '@/entities/tracker';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import type { Subject, TaskFields } from '@/entities/tracker';
 import { localDateTime } from '@/shared/lib/dates';
 
 type Props = {
   initial?: TaskFields;
   onSave: (fields: TaskFields) => boolean;
   onCancel: () => void;
+  mode?: 'inline' | 'dialog';
+  subjectField?: ReactNode;
 };
 
-export function TaskForm({ initial, onSave, onCancel }: Props) {
+export function TaskForm({ initial, onSave, onCancel, mode = 'inline', subjectField }: Props) {
   const [saveError, setSaveError] = useState(false);
   const [pointsError, setPointsError] = useState('');
   const pointsDisclosure = useRef<HTMLDetailsElement>(null);
@@ -50,8 +52,9 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
   return (
     <form className="editor task-form" onSubmit={submit}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !initial) onCancel();
+        if (event.key === 'Escape' && mode === 'inline') onCancel();
       }}>
+      {subjectField}
       <label className="task-name-field">Название задачи
         <input name="name" required maxLength={160} autoFocus defaultValue={initial?.name}
           placeholder="Что нужно сделать?" onInput={(event) => event.currentTarget.setCustomValidity('')} />
@@ -77,27 +80,55 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
         </div>
       </details>
       <button className="primary" type="submit">{initial ? 'Сохранить' : 'Добавить задачу'}</button>
-      {initial && <button type="button" onClick={onCancel}>Отмена</button>}
+      {mode === 'dialog' && <button type="button" onClick={onCancel}>Отмена</button>}
       {saveError && <p className="form-error" role="alert">Не удалось сохранить задачу.</p>}
     </form>
   );
 }
 
-export function EditTaskDialog(props: Props & { initial: TaskFields }) {
+function TaskDialog({ title, children, onCancel }: { title: string; children: ReactNode; onCancel: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const element = dialog.current;
+    const trigger = document.activeElement;
     element?.showModal();
-    if (element) (element.querySelector('input') as HTMLInputElement).focus();
-    return () => { element?.close(); };
+    element?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
+    return () => {
+      element?.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
   }, []);
 
   return (
-    <dialog ref={dialog} aria-labelledby="edit-task-title"
-      onCancel={(event) => { event.preventDefault(); props.onCancel(); }}>
-      <h2 id="edit-task-title">Изменить задачу</h2>
-      <TaskForm {...props} />
+    <dialog ref={dialog} aria-labelledby="task-dialog-title"
+      onCancel={(event) => { event.preventDefault(); onCancel(); }}>
+      <h2 id="task-dialog-title">{title}</h2>
+      {children}
     </dialog>
   );
+}
+
+export function EditTaskDialog(props: Props & { initial: TaskFields }) {
+  return <TaskDialog title="Изменить задачу" onCancel={props.onCancel}>
+    <TaskForm {...props} mode="dialog" />
+  </TaskDialog>;
+}
+
+export function QuickTaskDialog({ subjects, preferredSubject, onSave, onCancel }: {
+  subjects: Subject[];
+  preferredSubject?: string;
+  onSave: (subjectId: string, fields: TaskFields) => boolean;
+  onCancel: () => void;
+}) {
+  const [picked, setPicked] = useState(preferredSubject);
+  const subjectId = subjects.find(({ id }) => id === picked)?.id ?? subjects[0]?.id ?? '';
+  return <TaskDialog title="Новая задача" onCancel={onCancel}>
+    <TaskForm mode="dialog" onCancel={onCancel} onSave={(fields) => Boolean(subjectId) && onSave(subjectId, fields)}
+      subjectField={<label className="task-name-field">Предмет
+        <select name="subject" required value={subjectId} onChange={(event) => setPicked(event.currentTarget.value)}>
+          {subjects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>} />
+  </TaskDialog>;
 }

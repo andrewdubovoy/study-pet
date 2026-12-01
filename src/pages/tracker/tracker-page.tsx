@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   addSubject, addTask, completeTaskWithUndo, deleteSubject, deleteTask, editTask, finishSubject, mergeSubjects,
-  setGradeScale, toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TrackerState,
+  renameSubject, setGradeScale, toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TaskFields, type TrackerState,
 } from '@/entities/tracker';
 import { DataTransfer } from '@/features/data-transfer';
 import { GradeScaleDialog } from '@/features/grade-scale';
-import { EditTaskDialog } from '@/features/task-editor';
+import { EditTaskDialog, QuickTaskDialog } from '@/features/task-editor';
 import { ThemeToggle } from '@/features/theme';
 import { endOfDay } from '@/shared/lib/dates';
 import { Agenda } from '@/widgets/agenda';
@@ -58,6 +58,9 @@ export function TrackerPage() {
   const { subjects, undo } = data;
   const { now, refresh } = useClock(subjects);
   const [editing, setEditing] = useState<{ subject: Subject; task: Task }>();
+  const [quickAdding, setQuickAdding] = useState(false);
+  const [recentSubject, setRecentSubject] = useState<string>();
+  const [addedTask, setAddedTask] = useState<string>();
   const [scaleSubjectId, setScaleSubjectId] = useState<string>();
   const [celebration, setCelebration] = useState<Celebration>();
   const [focus, setFocus] = useState<Focus>();
@@ -71,6 +74,12 @@ export function TrackerPage() {
     const timer = setTimeout(() => setCelebration(undefined), currentCelebration.kind === 'all' ? 1800 : 850);
     return () => clearTimeout(timer);
   }, [currentCelebration]);
+
+  useEffect(() => {
+    if (!addedTask) return;
+    const timer = setTimeout(() => setAddedTask(undefined), 4500);
+    return () => clearTimeout(timer);
+  }, [addedTask]);
 
   useEffect(() => {
     if (!undo) return;
@@ -109,6 +118,13 @@ export function TrackerPage() {
     const next = commit(change);
     if (next) refresh();
     return next;
+  }
+
+  function createTask(subjectId: string, fields: TaskFields) {
+    if (!save((current) => addTask(current, subjectId, fields))) return false;
+    setCelebration(undefined);
+    setRecentSubject(subjectId);
+    return true;
   }
 
   function celebrate(next: TrackerState, subjectId: string, taskId: string) {
@@ -163,7 +179,10 @@ export function TrackerPage() {
       {error && <p className="storage-error" role="alert">{error}</p>}
       <div className="workspace">
       <Agenda subjects={subjects} now={now} onReveal={(subjectId, taskId) => setFocus({ subjectId, taskId })}
-        onComplete={completeFromAgenda} />
+        onComplete={completeFromAgenda} addedTask={addedTask} onAddTask={() => {
+          setAddedTask(undefined);
+          setQuickAdding(true);
+        }} />
       <SubjectBoard subjects={subjects} now={now} finalTask={currentCelebration?.kind === 'all' ? currentCelebration : undefined}
         onAddSubject={(name) => {
           const next = save((current) => addSubject(current, name));
@@ -172,11 +191,8 @@ export function TrackerPage() {
           setFocus({ subjectId: added.id });
           return true;
         }}
-        onAddTask={(subject, fields) => {
-          const next = save((current) => addTask(current, subject.id, fields));
-          if (next) setCelebration(undefined);
-          return Boolean(next);
-        }}
+        onRenameSubject={(subject, name) => Boolean(save((current) => renameSubject(current, subject.id, name)))}
+        onAddTask={(subject, fields) => createTask(subject.id, fields)}
         onEditTask={(subject, task) => setEditing({ subject, task })}
         onToggleTask={setTaskDone}
         onDeleteTask={(subject, task) => {
@@ -202,6 +218,13 @@ export function TrackerPage() {
       onSave={(fields) => {
         if (!save((current) => editTask(current, editing.subject.id, editing.task.id, fields))) return false;
         setEditing(undefined);
+        return true;
+      }} />}
+    {quickAdding && <QuickTaskDialog subjects={subjects} preferredSubject={recentSubject}
+      onCancel={() => setQuickAdding(false)} onSave={(subjectId, fields) => {
+        if (!createTask(subjectId, fields)) return false;
+        setAddedTask(fields.name);
+        setQuickAdding(false);
         return true;
       }} />}
     {scaleSubject && <GradeScaleDialog subject={scaleSubject.name} current={scaleSubject.gradeScale}

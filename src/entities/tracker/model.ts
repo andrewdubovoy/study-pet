@@ -135,6 +135,10 @@ function updateSubject(state: TrackerState, id: string, update: (subject: Subjec
   return { ...state, subjects: state.subjects.map((subject) => subject.id === id ? update(subject) : subject) };
 }
 
+export function renameSubject(state: TrackerState, subjectId: string, name: string) {
+  return updateSubject(state, subjectId, (subject) => ({ ...subject, name }));
+}
+
 export function setGradeScale(state: TrackerState, subjectId: string, gradeScale?: GradeBand[]) {
   return updateSubject(state, subjectId, (subject) => ({ ...subject, gradeScale }));
 }

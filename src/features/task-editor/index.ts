@@ -1,1 +1,1 @@
-export { EditTaskDialog, TaskForm } from './task-form';
+export { EditTaskDialog, QuickTaskDialog, TaskForm } from './task-form';

@@ -126,10 +126,11 @@ canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; 
 .subjects, .agenda { min-width: 0; padding: clamp(14px, 3vw, 24px); border-radius: 24px; }
 .agenda-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .agenda-workload { margin-top: 4px; font-size: .83rem; color: var(--muted); }
-.agenda-search { display: flex; align-items: center; gap: 8px; flex: 0 1 200px; min-width: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
+.agenda-search { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 12px; padding: 0 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
 .agenda-search:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .agenda-search input { width: 100%; min-width: 0; min-height: 42px; border: 0; outline: none; background: transparent; font-size: .88rem; }
 .agenda-search input::placeholder { color: var(--muted); }
+.agenda-feedback:not(:empty) { margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: var(--success-bg); color: var(--success-ink); font-size: .85rem; overflow-wrap: anywhere; }
 .search-icon { position: relative; flex: 0 0 11px; height: 11px; border: 1.5px solid var(--muted); border-radius: 50%; }
 .search-icon::after { position: absolute; right: -4px; bottom: -3px; width: 5px; height: 1.5px; background: var(--muted); transform: rotate(45deg); content: ''; }
 .agenda-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 15px 0 11px; }
@@ -160,7 +161,7 @@ canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; 
 .agenda-empty { margin: 3px; padding: 15px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: .9rem; }
 .section-heading, .actions, .undo-bar { display: flex; align-items: center; gap: 10px; }
 .section-heading { justify-content: space-between; margin-bottom: 15px; }
-#add-subject { white-space: nowrap; }
+#add-subject, #quick-add-task { white-space: nowrap; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button {
   min-height: 44px;
@@ -249,7 +250,12 @@ summary:hover, .subject[open] > summary { background: var(--hover); }
 .delete-task { color: var(--danger); }
 .no-tasks, .actions { margin-top: 12px; }
 .actions { flex-wrap: wrap; }
-.delete-subject { margin-inline-start: auto; color: var(--danger); }
+.delete-subject { color: var(--danger); }
+.subject-settings { margin-top: 10px; border-top: 1px solid var(--divider); }
+.subject-settings > summary { grid-template-columns: minmax(0, 1fr) 12px; min-height: 44px; padding: 6px 9px; color: var(--muted); font-size: .84rem; font-weight: 650; }
+.subject-settings[open] > summary .chevron { transform: rotate(225deg); }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.settings-actions button { font-size: .87rem; }
 .editor {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
@@ -262,7 +268,7 @@ summary:hover, .subject[open] > summary { background: var(--hover); }
   background: var(--editor);
 }
 .editor label { display: grid; gap: 4px; font-size: .88rem; font-weight: 650; }
-.editor :is(input, textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 7px; background: var(--surface); border: 1px solid var(--field-line); border-radius: 8px; }
+.editor :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 7px; background: var(--surface); border: 1px solid var(--field-line); border-radius: 8px; }
 .task-name-field { grid-column: 1 / -1; }
 .task-points-form { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 10px; }
 .task-points-form > summary { display: flex; justify-content: space-between; padding: 10px; font-size: .86rem; font-weight: 650; }
@@ -444,5 +450,4 @@ dialog .editor { margin-bottom: 0; }
   .pet { padding: 14px 9px; }
   .task { grid-template-columns: minmax(0, 1fr); }
   .task-actions { grid-column: 1; grid-row: auto; margin: 6px 0 0 29px; }
-  .agenda-search { flex-basis: 100%; }
 }

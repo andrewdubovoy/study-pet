@@ -21,11 +21,13 @@ function formatWorkload(minutes: number) {
   return [hours && `${hours} ч`, remainder && `${remainder} мин`].filter(Boolean).join(' ');
 }
 
-export function Agenda({ subjects, now, onReveal, onComplete }: {
+export function Agenda({ subjects, now, onReveal, onComplete, onAddTask, addedTask }: {
   subjects: Subject[];
   now: number;
   onReveal: (subjectId: string, taskId: string) => void;
   onComplete: (subject: Subject, task: Task) => boolean;
+  onAddTask: () => void;
+  addedTask?: string;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -71,12 +73,14 @@ export function Agenda({ subjects, now, onReveal, onComplete }: {
         <h2 id="agenda-title">План задач</h2>
         {todayMinutes > 0 && <p className="agenda-workload">До конца дня · {formatWorkload(todayMinutes)}</p>}
       </div>
-      <label className="agenda-search">
-        <span className="search-icon" aria-hidden="true" />
-        <input ref={search} type="search" aria-label="Поиск по задачам и предметам"
-          placeholder="Найти задачу" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
-      </label>
+      {subjects.length > 0 && <button id="quick-add-task" type="button" className="primary" onClick={onAddTask}>+ Задача</button>}
     </header>
+    <label className="agenda-search">
+      <span className="search-icon" aria-hidden="true" />
+      <input ref={search} type="search" aria-label="Поиск по задачам и предметам"
+        placeholder="Найти задачу" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
+    </label>
+    <p className="agenda-feedback" role="status">{addedTask && `Добавлена задача «${addedTask}»`}</p>
     <div className="agenda-filters" role="group" aria-label="Сроки задач">
       {filters.map(({ key, label }) => <button key={key} type="button" className={`agenda-chip chip-${key}`}
         aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} <span>{counts[key]}</span></button>)}
