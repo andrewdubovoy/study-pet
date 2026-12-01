@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  compareTaskOrder, deleteTask, editTask, exportBackup, finishSubject, mergeSubjects,
+  compareTaskOrder, completeTaskWithUndo, deleteTask, editTask, exportBackup, finishSubject, mergeSubjects,
   readBackup, readTracker, toggleTask, undoLatest, undoWindowMs,
 } from '../src/entities/tracker/model.ts';
 
@@ -47,6 +47,13 @@ test('undo expires ten seconds after deletion or bulk completion, including afte
     assert.deepEqual(readTracker(stored, expiresAt), { ...changed, undo: null });
     assert.deepEqual(undoLatest(changed, expiresAt), { ...changed, undo: null });
   }
+});
+
+test('quick completion can be undone without affecting other tasks', () => {
+  const completed = completeTaskWithUndo(state, subject.id, pending.id, 1000);
+  assert.equal(completed.subjects[0].tasks[0].done, true);
+  assert.equal(completeTaskWithUndo(completed, subject.id, pending.id, 2000), completed);
+  assert.deepEqual(undoLatest(completed, 3000), state);
 });
 
 test('backups preserve optional ratings and merge without overwriting local edits', () => {

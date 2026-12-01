@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
-  addSubject, addTask, deleteSubject, deleteTask, editTask, finishSubject, mergeSubjects,
+  addSubject, addTask, completeTaskWithUndo, deleteSubject, deleteTask, editTask, finishSubject, mergeSubjects,
   setGradeScale, toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TrackerState,
 } from '@/entities/tracker';
 import { DataTransfer } from '@/features/data-transfer';
@@ -124,6 +124,13 @@ export function TrackerPage() {
     return true;
   }
 
+  function completeFromAgenda(subject: Subject, task: Task) {
+    const next = save((current) => completeTaskWithUndo(current, subject.id, task.id));
+    if (!next) return false;
+    celebrate(next, subject.id, task.id);
+    return true;
+  }
+
   function closeSubject(subject: Subject) {
     const ids = subject.tasks.filter(({ done }) => !done).map(({ id }) => id);
     const taskId = ids.at(-1);
@@ -156,7 +163,7 @@ export function TrackerPage() {
       {error && <p className="storage-error" role="alert">{error}</p>}
       <div className="workspace">
       <Agenda subjects={subjects} now={now} onReveal={(subjectId, taskId) => setFocus({ subjectId, taskId })}
-        onComplete={(subject, task) => setTaskDone(subject, task, true)} />
+        onComplete={completeFromAgenda} />
       <SubjectBoard subjects={subjects} now={now} finalTask={currentCelebration?.kind === 'all' ? currentCelebration : undefined}
         onAddSubject={(name) => {
           const next = save((current) => addSubject(current, name));
@@ -189,7 +196,7 @@ export function TrackerPage() {
       const clickedAt = Date.now();
       if (clickedAt >= undo.expiresAt || !save((current) => undoLatest(current, clickedAt))) return;
       setCelebration(undefined);
-      setFocus({ subjectId: undo.subjectId, taskId: 'removed' in undo ? undo.removed.id : undefined });
+      setFocus({ subjectId: undo.subjectId, taskId: 'removed' in undo ? undo.removed.id : undo.ids.length === 1 ? undo.ids[0] : undefined });
     }} />}
     {editing && <EditTaskDialog initial={editing.task} onCancel={() => setEditing(undefined)}
       onSave={(fields) => {

@@ -162,6 +162,13 @@ export function toggleTask(state: TrackerState, subjectId: string, taskId: strin
   return next;
 }
 
+export function completeTaskWithUndo(state: TrackerState, subjectId: string, taskId: string, now = Date.now()): TrackerState {
+  const task = state.subjects.find(({ id }) => id === subjectId)?.tasks.find(({ id }) => id === taskId);
+  if (!task || task.done) return state;
+  const next = toggleTask(state, subjectId, taskId, true);
+  return { ...next, undo: { subjectId, ids: [taskId], expiresAt: now + undoWindowMs } };
+}
+
 export function finishSubject(state: TrackerState, subject: Subject, ids: string[], now = Date.now()) {
   const next = updateSubject(state, subject.id, (item) => ({
     ...item, tasks: item.tasks.map((task) => ({ ...task, done: true })),
