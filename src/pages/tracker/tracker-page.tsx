@@ -14,6 +14,7 @@ import { SubjectBoard, subjectAnchor, taskAnchor } from '@/widgets/subject-board
 type Celebration = { kind: 'all' | 'task'; subjectId: string; taskId: string; cycle: number };
 type Focus = { subjectId: string; taskId?: string } | { target: 'undo' | 'add-subject' };
 type Undo = NonNullable<TrackerState['undo']>;
+const dayStamp = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
 
 function UndoToast({ undo, onUndo }: { undo: Undo; onUndo: () => void }) {
   const [remaining] = useState(() => Math.max(0, Math.min(undoWindowMs, undo.expiresAt - Date.now())));
@@ -112,6 +113,14 @@ export function TrackerPage() {
     setCelebration({ kind: allDone ? 'all' : 'task', subjectId, taskId, cycle: ++cycle.current });
   }
 
+  function setTaskDone(subject: Subject, task: Task, done: boolean) {
+    const next = save((current) => toggleTask(current, subject.id, task.id, done));
+    if (!next) return false;
+    if (done) celebrate(next, subject.id, task.id);
+    else setCelebration(undefined);
+    return true;
+  }
+
   function closeSubject(subject: Subject) {
     const ids = subject.tasks.filter(({ done }) => !done).map(({ id }) => id);
     const taskId = ids.at(-1);
@@ -136,10 +145,15 @@ export function TrackerPage() {
 
   return <>
     <main className="notebook">
-      <div className="toolbar"><ThemeToggle /></div>
+      <div className="toolbar">
+        <p className="day-stamp">{dayStamp.format(now)}</p>
+        <ThemeToggle />
+      </div>
       <Pet pending={pending} celebration={currentCelebration?.kind} cycle={currentCelebration?.cycle} />
       {error && <p className="storage-error" role="alert">{error}</p>}
-      <Agenda subjects={subjects} now={now} onReveal={(subjectId, taskId) => setFocus({ subjectId, taskId })} />
+      <div className="workspace">
+      <Agenda subjects={subjects} now={now} onReveal={(subjectId, taskId) => setFocus({ subjectId, taskId })}
+        onComplete={(subject, task) => setTaskDone(subject, task, true)} />
       <SubjectBoard subjects={subjects} now={now} finalTask={currentCelebration?.kind === 'all' ? currentCelebration : undefined}
         onAddSubject={(name) => {
           const next = save((current) => addSubject(current, name));
@@ -154,17 +168,14 @@ export function TrackerPage() {
           return Boolean(next);
         }}
         onEditTask={(subject, task) => setEditing({ subject, task })}
-        onToggleTask={(subject, task, done) => {
-          const next = save((current) => toggleTask(current, subject.id, task.id, done));
-          if (next && done) celebrate(next, subject.id, task.id);
-          if (next && !done) setCelebration(undefined);
-        }}
+        onToggleTask={setTaskDone}
         onDeleteTask={(subject, task) => {
           if (!save((current) => deleteTask(current, subject, task.id))) return;
           if (celebration?.subjectId === subject.id && celebration.taskId === task.id) setCelebration(undefined);
           setFocus({ target: 'undo' });
         }}
         onFinish={closeSubject} onDeleteSubject={removeSubject} />
+      </div>
       <DataTransfer subjects={subjects} onImport={(incoming) => {
         const next = save((current) => ({ ...current, subjects: mergeSubjects(current.subjects, incoming) }));
         if (next) setCelebration(undefined);

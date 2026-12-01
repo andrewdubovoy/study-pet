@@ -1,55 +1,97 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { compareTaskOrder, type Subject, type Task } from '@/entities/tracker';
 import { endOfDay, formatDeadline } from '@/shared/lib/dates';
 
-type Filter = 'all' | 'late' | 'today' | 'unscheduled';
+const filters = [
+  { key: 'all', label: 'Все' },
+  { key: 'today', label: 'Сегодня' },
+  { key: 'late', label: 'Просрочено' },
+  { key: 'unscheduled', label: 'Без срока' },
+] as const;
+type Filter = (typeof filters)[number]['key'];
+type Bucket = Exclude<Filter, 'all'> | 'upcoming';
 
-export function Agenda({ subjects, now, onReveal }: {
+function normalize(value: string) {
+  return value.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е');
+}
+
+function formatWorkload(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return [hours && `${hours} ч`, remainder && `${remainder} мин`].filter(Boolean).join(' ');
+}
+
+export function Agenda({ subjects, now, onReveal, onComplete }: {
   subjects: Subject[];
   now: number;
   onReveal: (subjectId: string, taskId: string) => void;
+  onComplete: (subject: Subject, task: Task) => boolean;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
-  if (!subjects.length) return null;
-  const openTasks = subjects.flatMap((subject) => subject.tasks.filter(({ done }) => !done)
-    .map((task) => ({ subject, task, late: task.due !== null && task.due <= now })));
+  const [query, setQuery] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const nextFocus = useRef<number | null>(null);
   const midnight = endOfDay(now);
-  const filtered = openTasks.filter(({ task, late }) => {
-    if (filter === 'late') return late;
-    if (filter === 'today') return task.due !== null && !late && task.due < midnight;
-    if (filter === 'unscheduled') return task.due === null;
-    return true;
-  }).sort((a, b) => compareTaskOrder(a.task, b.task));
-
-  function taskMeta(task: Task, late: boolean) {
-    const due = task.due === null ? 'Без дедлайна' : formatDeadline(task.due);
-    return `${late ? 'Просрочено · ' : ''}${due} · ${task.minutes} мин`;
+  const openTasks = subjects.flatMap((subject) => subject.tasks.filter(({ done }) => !done)
+    .map((task) => {
+      const late = task.due !== null && task.due <= now;
+      const bucket: Bucket = task.due === null ? 'unscheduled' : late ? 'late' : task.due < midnight ? 'today' : 'upcoming';
+      return { subject, task, bucket };
+    }));
+  const counts = { all: openTasks.length, today: 0, late: 0, unscheduled: 0 };
+  let todayMinutes = 0;
+  for (const { bucket, task } of openTasks) {
+    if (bucket !== 'upcoming') counts[bucket]++;
+    if (bucket === 'today') todayMinutes += task.minutes;
   }
+  const needle = normalize(query);
+  const results = openTasks.filter(({ subject, task, bucket }) =>
+    (filter === 'all' || filter === bucket)
+    && (!needle || normalize(`${task.name} ${subject.name}`).includes(needle)),
+  ).sort((a, b) => compareTaskOrder(a.task, b.task));
 
-  return <details className="agenda">
-    <summary>
-      <span className="agenda-title">Все открытые задачи</span>
-      <span className="task-count">{openTasks.length}</span>
-      <span className="chevron" aria-hidden="true" />
-    </summary>
-    <div className="agenda-body">
-      <label className="agenda-filter">Срок
-        <select value={filter} onChange={(event) => setFilter(event.currentTarget.value as Filter)}>
-          <option value="all">Любой</option>
-          <option value="late">Просрочено</option>
-          <option value="today">До конца дня</option>
-          <option value="unscheduled">Без дедлайна</option>
-        </select>
+  useLayoutEffect(() => {
+    const index = nextFocus.current;
+    if (index === null) return;
+    nextFocus.current = null;
+    const buttons = list.current?.querySelectorAll<HTMLButtonElement>('.agenda-complete');
+    const next = buttons?.length ? buttons[Math.min(index, buttons.length - 1)] : search.current;
+    next?.focus();
+  });
+
+  let emptyMessage = 'Открытых задач нет.';
+  if (!subjects.length) emptyMessage = 'Добавь предмет, чтобы собрать здесь задачи по всем курсам.';
+  else if (needle) emptyMessage = 'По этому запросу задач нет.';
+  else if (openTasks.length) emptyMessage = 'В этом списке пока пусто.';
+
+  return <section className="agenda" aria-labelledby="agenda-title">
+    <header className="agenda-heading">
+      <div>
+        <h2 id="agenda-title">План задач</h2>
+        {todayMinutes > 0 && <p className="agenda-workload">До конца дня · {formatWorkload(todayMinutes)}</p>}
+      </div>
+      <label className="agenda-search">
+        <span className="search-icon" aria-hidden="true" />
+        <input ref={search} type="search" aria-label="Поиск по задачам и предметам"
+          placeholder="Найти задачу" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
       </label>
-      {filtered.length ? <ul className="agenda-list">{filtered.map(({ subject, task, late }) => (
-        <li key={JSON.stringify([subject.id, task.id])}>
-          <button type="button" className="agenda-item" onClick={() => onReveal(subject.id, task.id)}>
-            <strong>{task.name}</strong>
-            <span className="agenda-subject">{subject.name}</span>
-            <span className={`agenda-meta${late ? ' is-late' : ''}`}>{taskMeta(task, late)}</span>
-          </button>
-        </li>
-      ))}</ul> : <p className="no-tasks" role="status">{openTasks.length ? 'По этому сроку задач нет.' : 'Открытых задач нет.'}</p>}
+    </header>
+    <div className="agenda-filters" role="group" aria-label="Сроки задач">
+      {filters.map(({ key, label }) => <button key={key} type="button" className={`agenda-chip chip-${key}`}
+        aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} <span>{counts[key]}</span></button>)}
     </div>
-  </details>;
+    {results.length ? <ul className="agenda-list" ref={list}>{results.map(({ subject, task, bucket }, index) => (
+      <li className="agenda-row" key={JSON.stringify([subject.id, task.id])}>
+        <button type="button" className="agenda-complete" aria-label={`Закрыть задачу «${task.name}»`}
+          onClick={() => { if (onComplete(subject, task)) nextFocus.current = index; }}><span aria-hidden="true">✓</span></button>
+        <button type="button" className="agenda-item" onClick={() => onReveal(subject.id, task.id)}>
+          <strong>{task.name}</strong>
+          <span className="agenda-subject">{subject.name}</span>
+          <span className={`agenda-meta bucket-${bucket}`}>{bucket === 'late' ? 'Просрочено · ' : ''}
+            {task.due === null ? 'Без дедлайна' : formatDeadline(task.due)} · {task.minutes} мин</span>
+        </button>
+      </li>
+    ))}</ul> : <p className="agenda-empty" role="status">{emptyMessage}</p>}
+  </section>;
 }
