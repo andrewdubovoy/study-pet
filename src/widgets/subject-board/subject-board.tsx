@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import type { Subject, Task, TaskFields } from '@/entities/tracker';
+import { compareTaskOrder, type Subject, type Task, type TaskFields } from '@/entities/tracker';
 import { TaskForm } from '@/features/task-editor';
 import { formatDeadline } from '@/shared/lib/dates';
 
@@ -29,6 +29,7 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   const formId = useId();
+  const orderedTasks = [...subject.tasks].sort(compareTaskOrder);
   const pending = subject.tasks.filter((task) => !task.done);
   const total = subject.tasks.length;
   const completed = total - pending.length;
@@ -54,7 +55,7 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
       <span className="chevron" aria-hidden="true" />
     </summary>
     <div className="subject-body">
-      {subject.tasks.length ? <ul className="task-list">{subject.tasks.map((task) => {
+      {total ? <ul className="task-list">{orderedTasks.map((task) => {
         const late = !task.done && task.due !== null && task.due <= now;
         const milestone = task.done && finalTask?.subjectId === subject.id && finalTask.taskId === task.id;
         return <li key={task.id} className={`task${task.done ? ' is-done' : ''}${milestone ? ' milestone' : ''}`}>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  deleteTask, editTask, exportBackup, finishSubject, mergeSubjects,
+  compareTaskOrder, deleteTask, editTask, exportBackup, finishSubject, mergeSubjects,
   readBackup, readTracker, toggleTask, undoLatest,
 } from '../src/entities/tracker/model.ts';
 
@@ -9,6 +9,15 @@ const pending = { id: 'one', name: 'Лабораторная', due: null, minute
 const finished = { id: 'two', name: 'Конспект', due: 1796156100000, minutes: 25, done: true };
 const subject = { id: 'statistics', name: 'Статистика', tasks: [pending, finished] };
 const state = { subjects: [subject], undo: null };
+
+test('orders open tasks by deadline with undated tasks and completed tasks last', () => {
+  const soon = { ...pending, id: 'soon', due: finished.due + 2000 };
+  const earlier = { ...soon, id: 'earlier', due: soon.due - 1000 };
+  const sameDeadline = { ...earlier, id: 'same-deadline' };
+  const tasks = [pending, finished, soon, earlier, sameDeadline];
+
+  assert.deepEqual([...tasks].sort(compareTaskOrder), [earlier, sameDeadline, soon, pending, finished]);
+});
 
 test('reads existing storage and restores only tasks affected by bulk completion', () => {
   const saved = readTracker(JSON.stringify({ subjects: [{ ...subject, tasks: [{ ...pending, done: true }, finished] }],

@@ -10,6 +10,14 @@ export const storageKey = 'hvostiki-v1';
 export const emptyState: TrackerState = { subjects: [], undo: null };
 export const backupFormat = 'hvostiki';
 
+export function compareTaskOrder(a: Task, b: Task) {
+  if (a.done !== b.done) return a.done ? 1 : -1;
+  if (a.done || a.due === b.due) return 0;
+  if (a.due === null) return 1;
+  if (b.due === null) return -1;
+  return a.due - b.due;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

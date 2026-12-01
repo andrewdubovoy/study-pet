@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Subject, Task } from '@/entities/tracker';
+import { compareTaskOrder, type Subject, type Task } from '@/entities/tracker';
 import { endOfDay, formatDeadline } from '@/shared/lib/dates';
 
 type Filter = 'all' | 'late' | 'today' | 'unscheduled';
@@ -19,7 +19,7 @@ export function Agenda({ subjects, now, onReveal }: {
     if (filter === 'today') return task.due !== null && !late && task.due < midnight;
     if (filter === 'unscheduled') return task.due === null;
     return true;
-  }).sort((a, b) => (a.task.due ?? Infinity) - (b.task.due ?? Infinity));
+  }).sort((a, b) => compareTaskOrder(a.task, b.task));
 
   function taskMeta(task: Task, late: boolean) {
     const due = task.due === null ? 'Без дедлайна' : formatDeadline(task.due);
