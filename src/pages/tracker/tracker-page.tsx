@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   addSubject, addTask, completeTaskWithUndo, deleteSubject, deleteTask, editTask, finishSubject, mergeSubjects,
-  renameSubject, setGradeScale, toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TaskFields, type TrackerState,
+  renameSubject, setGradeScale, setTaskReady, toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TaskFields, type TrackerState,
 } from '@/entities/tracker';
 import { DataTransfer } from '@/features/data-transfer';
 import { GradeScaleDialog } from '@/features/grade-scale';
@@ -195,6 +195,7 @@ export function TrackerPage() {
         onAddTask={(subject, fields) => createTask(subject.id, fields)}
         onEditTask={(subject, task) => setEditing({ subject, task })}
         onToggleTask={setTaskDone}
+        onSetReady={(subject, task, ready) => save((current) => setTaskReady(current, subject.id, task.id, ready))}
         onDeleteTask={(subject, task) => {
           if (!save((current) => deleteTask(current, subject, task.id))) return;
           if (celebration?.subjectId === subject.id && celebration.taskId === task.id) setCelebration(undefined);

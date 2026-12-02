@@ -27,6 +27,9 @@
   --success-ink: #286043;
   --success-line: #9dc59e;
   --success-flash: #c6ebbf;
+  --ready-bg: #e8f2ff;
+  --ready-ink: #275387;
+  --ready-line: #9ab8df;
   --spark: #387952;
 }
 
@@ -56,6 +59,9 @@
   --success-ink: #bceecb;
   --success-line: #4b8a69;
   --success-flash: #366e54;
+  --ready-bg: #25364e;
+  --ready-ink: #c0dcff;
+  --ready-line: #587da9;
   --spark: #bceecb;
 }
 
@@ -140,6 +146,8 @@ canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; 
 .chip-late span { color: var(--danger); }
 .agenda-list { display: grid; gap: 6px; max-height: 465px; overflow: auto; margin: 0; padding: 3px; list-style: none; }
 .agenda-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.agenda-row.is-ready, .task.is-ready { border-color: var(--ready-line); background: var(--ready-bg); }
+.agenda-ready, .chip-ready span, .subject-ready { color: var(--ready-ink); font-size: .79rem; font-weight: 650; }
 .agenda-complete { padding: 0; border-color: transparent; background: transparent; color: var(--success-ink); }
 .agenda-complete span { display: inline-grid; place-content: center; width: 23px; height: 23px; border: 1px solid var(--success-line); border-radius: 7px; color: transparent; font-size: .9rem; }
 .agenda-complete:hover span, .agenda-complete:focus-visible span { background: var(--success-bg); color: var(--success-ink); }
@@ -244,9 +252,15 @@ summary:hover, .subject[open] > summary { background: var(--hover); }
 .task-check input:checked { accent-color: var(--success-ink); }
 .task-check input:checked + span { text-decoration: line-through; }
 .task-meta { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-left: 29px; }
+.task-stage-badge { flex: 0 0 auto; max-width: 100%; padding: 2px 6px; border-radius: 6px; font-size: .78rem; font-weight: 700; }
+.stage-ready { color: var(--ready-ink); }
+.stage-protected { color: var(--success-ink); }
 .task-points { padding: 2px 6px; border-radius: 6px; background: var(--badge); color: var(--ink); }
-.task-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; gap: 4px; }
+.task-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; gap: 4px; max-width: 150px; }
 .task-actions button { padding-inline: 8px; font-size: .82rem; }
+.task-stage-actions { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+.mark-ready { color: var(--ready-ink); }
+.mark-protected { color: var(--success-ink); }
 .delete-task { color: var(--danger); }
 .no-tasks, .actions { margin-top: 12px; }
 .actions { flex-wrap: wrap; }
@@ -449,5 +463,5 @@ dialog .editor { margin-bottom: 0; }
   .intro { font-size: .9rem; }
   .pet { padding: 14px 9px; }
   .task { grid-template-columns: minmax(0, 1fr); }
-  .task-actions { grid-column: 1; grid-row: auto; margin: 6px 0 0 29px; }
+  .task-actions { grid-column: 1; grid-row: auto; max-width: none; margin: 6px 0 0 29px; }
 }

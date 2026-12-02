@@ -21,6 +21,7 @@ type Props = {
   onAddTask: (subject: Subject, fields: TaskFields) => boolean;
   onEditTask: (subject: Subject, task: Task) => void;
   onToggleTask: (subject: Subject, task: Task, done: boolean) => void;
+  onSetReady: (subject: Subject, task: Task, ready: boolean) => void;
   onDeleteTask: (subject: Subject, task: Task) => void;
   onFinish: (subject: Subject) => void;
   onDeleteSubject: (subject: Subject) => void;
@@ -60,7 +61,7 @@ function SubjectNameForm({ initial, onSave, onCancel }: {
   </form>;
 }
 
-function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleTask, onDeleteTask, onFinish, onDeleteSubject, onEditScale, onRenameSubject }:
+function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleTask, onSetReady, onDeleteTask, onFinish, onDeleteSubject, onEditScale, onRenameSubject }:
   Omit<Props, 'subjects' | 'onAddSubject'> & { subject: Subject }) {
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -72,6 +73,7 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
   const renameFormId = useId();
   const orderedTasks = [...subject.tasks].sort(compareTaskOrder);
   const pending = subject.tasks.filter((task) => !task.done);
+  const readyCount = pending.filter((task) => task.ready).length;
   const total = subject.tasks.length;
   const completed = total - pending.length;
   const rating = summarizeRating(subject.tasks, subject.gradeScale);
@@ -110,6 +112,7 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
         <strong className="subject-name">{subject.name}</strong>
         <span className="deadline">{Number.isFinite(nearest)
           ? `Ближайший дедлайн · ${formatDeadline(nearest)}` : 'Предстоящих дедлайнов нет'}</span>
+        {readyCount > 0 && <span className="subject-ready">Ждут защиты: {readyCount}</span>}
         {rating.grade && <span className="subject-grade">Прогноз · {rating.grade}</span>}
       </span>
       {total ? <span className={`subject-progress${pending.length ? '' : ' is-done'}`}>
@@ -126,13 +129,17 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
         const late = !task.done && task.due !== null && task.due <= now;
         const milestone = task.done && finalTask?.subjectId === subject.id && finalTask.taskId === task.id;
         const effectivePoints = task.points?.earned ?? task.points?.forecast;
-        return <li key={task.id} className={`task${task.done ? ' is-done' : ''}${milestone ? ' milestone' : ''}`}>
+        return <li key={task.id} className={`task${task.done ? ' is-done' : task.ready ? ' is-ready' : ''}${milestone ? ' milestone' : ''}`}>
           <label className="task-check">
             <input id={taskAnchor(subject.id, task.id)} type="checkbox" checked={task.done}
+              aria-label={task.ready ? `${task.done ? 'Снять отметку о защите' : 'Отметить защиту'} «${task.name}»` : undefined}
               onChange={(event) => onToggleTask(subject, task, event.currentTarget.checked)} />
             <span className="task-name">{task.name}</span>
           </label>
           <div className="task-meta">
+            {task.ready && <span className={`task-stage-badge ${task.done ? 'stage-protected' : 'stage-ready'}`}>
+              {task.done ? 'Защищено' : 'Сделано · ждёт защиты'}
+            </span>}
             {task.due === null ? <span>Без дедлайна</span>
               : <time dateTime={new Date(task.due).toISOString()}>{formatDeadline(task.due)}</time>}
             <span className="minutes">{task.minutes} мин</span>
@@ -145,6 +152,15 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
             {late && <span className="late">Просрочено</span>}
           </div>
           <div className="task-actions">
+            {!task.done && <div className="task-stage-actions">
+              <button type="button" className="mark-ready"
+                onClick={() => onSetReady(subject, task, !task.ready)}>{task.ready ? 'В работу' : 'Сделано'}</button>
+              {task.ready && <button type="button" className="mark-protected"
+                onClick={(event) => {
+                  event.currentTarget.closest('.task')?.querySelector('input')?.focus({ preventScroll: true });
+                  onToggleTask(subject, task, true);
+                }}>Защитить</button>}
+            </div>}
             <button type="button" className="edit-task" aria-label={`Изменить задачу «${task.name}»`}
               onClick={() => onEditTask(subject, task)}>Изменить</button>
             <button type="button" className="delete-task" aria-label={`Удалить задачу «${task.name}»`}

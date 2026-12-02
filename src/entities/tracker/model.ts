@@ -1,7 +1,7 @@
 export type GradeBand = { min: number; max: number; label: string };
 export type TaskPoints = { max: number; earned: number | null; forecast: number | null };
 export type TaskFields = { name: string; due: number | null; minutes: number; points?: TaskPoints };
-export type Task = TaskFields & { id: string; done: boolean };
+export type Task = TaskFields & { id: string; done: boolean; ready?: boolean };
 export type Subject = { id: string; name: string; tasks: Task[]; gradeScale?: GradeBand[] };
 type Undo = { subjectId: string; expiresAt: number } & ({ ids: string[] } | { removed: Task; index: number });
 export type TrackerState = { subjects: Subject[]; undo: Undo | null };
@@ -47,7 +47,8 @@ export function isGradeScale(value: unknown): value is GradeBand[] {
 
 function isTask(value: unknown): value is Task {
   return isRecord(value) && isText(value.id, 128) && isText(value.name, 160)
-    && typeof value.done === 'boolean' && typeof value.minutes === 'number'
+    && typeof value.done === 'boolean' && (value.ready === undefined || typeof value.ready === 'boolean')
+    && typeof value.minutes === 'number'
     && Number.isSafeInteger(value.minutes) && value.minutes > 0
     && (value.due === null || (typeof value.due === 'number' && Number.isFinite(new Date(value.due).getTime())))
     && (value.points === undefined || validPoints(value.points));
@@ -164,6 +165,13 @@ export function toggleTask(state: TrackerState, subjectId: string, taskId: strin
     next.undo = ids.length ? { ...next.undo, ids } : null;
   }
   return next;
+}
+
+export function setTaskReady(state: TrackerState, subjectId: string, taskId: string, ready: boolean) {
+  return updateSubject(state, subjectId, (subject) => ({
+    ...subject,
+    tasks: subject.tasks.map((task) => task.id === taskId && !task.done ? { ...task, ready } : task),
+  }));
 }
 
 export function completeTaskWithUndo(state: TrackerState, subjectId: string, taskId: string, now = Date.now()): TrackerState {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   compareTaskOrder, completeTaskWithUndo, deleteTask, editTask, exportBackup, finishSubject, mergeSubjects,
-  readBackup, readTracker, renameSubject, toggleTask, undoLatest, undoWindowMs,
+  readBackup, readTracker, renameSubject, setTaskReady, toggleTask, undoLatest, undoWindowMs,
 } from '../src/entities/tracker/model.ts';
 
 const pending = { id: 'one', name: 'Лабораторная', due: null, minutes: 60, done: false };
@@ -54,6 +54,20 @@ test('quick completion can be undone without affecting other tasks', () => {
   assert.equal(completed.subjects[0].tasks[0].done, true);
   assert.equal(completeTaskWithUndo(completed, subject.id, pending.id, 2000), completed);
   assert.deepEqual(undoLatest(completed, 3000), state);
+});
+
+test('a task awaiting defense stays open and can be restored by reopening or undo', () => {
+  const ready = setTaskReady(state, subject.id, pending.id, true);
+  assert.deepEqual(ready.subjects[0].tasks[0], { ...pending, ready: true });
+  assert.deepEqual(readBackup(exportBackup(ready.subjects)), ready.subjects);
+  assert.deepEqual(readTracker(JSON.stringify(ready)), ready);
+
+  const defended = completeTaskWithUndo(ready, subject.id, pending.id, 1000);
+  assert.equal(defended.subjects[0].tasks[0].done, true);
+  assert.deepEqual(undoLatest(defended, 2000), ready);
+  assert.deepEqual(toggleTask(defended, subject.id, pending.id, false), ready);
+  assert.equal(setTaskReady(ready, subject.id, pending.id, false).subjects[0].tasks[0].ready, false);
+  assert.deepEqual(ready.subjects[0].tasks[1], finished);
 });
 
 test('renaming a subject preserves its identity, tasks, scale and pending undo', () => {
