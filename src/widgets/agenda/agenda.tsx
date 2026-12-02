@@ -93,10 +93,12 @@ export function Agenda({ subjects, now, onReveal, onComplete, onAddTask, addedTa
           onClick={() => { if (onComplete(subject, task)) nextFocus.current = index; }}><span aria-hidden="true">✓</span></button>
         <button type="button" className="agenda-item" onClick={() => onReveal(subject.id, task.id)}>
           <strong>{task.name}</strong>
-          <span className="agenda-subject">{subject.name}</span>
-          {task.ready && <span className="agenda-ready">Сделано · ждёт защиты</span>}
-          <span className={`agenda-meta bucket-${bucket}`}>{bucket === 'late' ? 'Просрочено · ' : ''}
-            {task.due === null ? 'Без дедлайна' : formatDeadline(task.due)} · {task.minutes} мин</span>
+          <span className="agenda-caption">
+            <span className="agenda-subject">{subject.name}</span>
+            <span className={`agenda-meta bucket-${bucket}`}>{bucket === 'late' ? 'Просрочено · ' : ''}
+              {task.due === null ? 'Без дедлайна' : formatDeadline(task.due)} · {task.minutes} мин</span>
+            {task.ready && <span className="agenda-ready">Ждёт защиты</span>}
+          </span>
         </button>
       </li>
     ))}</ul> : <p className="agenda-empty" role="status">{emptyMessage}</p>}

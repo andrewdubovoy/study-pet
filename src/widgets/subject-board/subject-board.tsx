@@ -166,10 +166,10 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
                   onToggleTask(subject, task, true);
                 }}>Защитить</button>}
             </div>}
-            <button type="button" className="edit-task" aria-label={`Изменить задачу «${task.name}»`}
-              onClick={() => onEditTask(subject, task)}>Изменить</button>
-            <button type="button" className="delete-task" aria-label={`Удалить задачу «${task.name}»`}
-              onClick={() => onDeleteTask(subject, task)}>Удалить</button>
+            <button type="button" className="edit-task task-icon" title="Изменить задачу" aria-label={`Изменить задачу «${task.name}»`}
+              onClick={() => onEditTask(subject, task)}><span aria-hidden="true">✎</span></button>
+            <button type="button" className="delete-task task-icon" title="Удалить задачу" aria-label={`Удалить задачу «${task.name}»`}
+              onClick={() => onDeleteTask(subject, task)}><span aria-hidden="true">×</span></button>
           </div>
         </li>;
       })}</ul> : <p className="no-tasks">Задач пока нет.</p>}
