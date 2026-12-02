@@ -30,6 +30,7 @@
   --ready-bg: #e8f2ff;
   --ready-ink: #275387;
   --ready-line: #9ab8df;
+  --ready-meter: #487ec0;
   --spark: #387952;
 }
 
@@ -62,6 +63,7 @@
   --ready-bg: #25364e;
   --ready-ink: #c0dcff;
   --ready-line: #587da9;
+  --ready-meter: #86b7f5;
   --spark: #bceecb;
 }
 
@@ -215,20 +217,17 @@ summary:hover, .subject[open] > summary { background: var(--hover); }
 .subject-progress strong { font-size: .83rem; color: var(--ink); }
 .subject-progress small { font-size: .72rem; }
 .subject-progress.is-done strong { color: var(--success-ink); }
-.subject-progress progress {
-  appearance: none;
-  display: block;
+.subject-progress-track {
+  display: flex;
   width: 100%;
-  height: 6px;
+  height: 8px;
   overflow: hidden;
-  border: 0;
   border-radius: 999px;
   background: var(--badge);
-  accent-color: var(--spark);
 }
-.subject-progress progress::-webkit-progress-bar { background: var(--badge); }
-.subject-progress progress::-webkit-progress-value { background: var(--spark); border-radius: 999px; }
-.subject-progress progress::-moz-progress-bar { background: var(--spark); border-radius: 999px; }
+.subject-progress-track > span { flex-basis: 0; }
+.subject-progress-closed { background: var(--spark); }
+.subject-progress-ready { background: var(--ready-meter); }
 .late { background: var(--pink); color: var(--danger); }
 .chevron { width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .subject[open] > summary .chevron { transform: rotate(225deg); }
@@ -364,7 +363,7 @@ dialog .editor { margin-bottom: 0; }
   .task { transition: background-color 240ms ease, border-color 240ms ease, color 240ms ease; }
   .task-check input:checked { animation: check-pop 290ms ease-out; }
   .task:has(:focus-visible) { z-index: 1; }
-  .subject-progress progress::-webkit-progress-value { transition: width 220ms ease-out; }
+  .subject-progress-track > span { transition: flex-grow 220ms ease-out; }
   dialog[open] { animation: dialog-in 280ms cubic-bezier(.2, .75, .25, 1) both; }
   dialog[open]::backdrop { animation: fade-in 230ms ease-out both; }
   .undo-bar {

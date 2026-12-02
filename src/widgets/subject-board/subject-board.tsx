@@ -117,8 +117,13 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
       </span>
       {total ? <span className={`subject-progress${pending.length ? '' : ' is-done'}`}>
         <strong>{pending.length ? `${pending.length} открыто` : 'Все готово'}</strong>
-        <progress value={completed} max={total} aria-label="Выполнено задач" />
-        <small>{completed} из {total} сделано</small>
+        <span className="subject-progress-track" role="img"
+          aria-label={`Закрыто: ${completed}. Ждут защиты: ${readyCount}. Всего: ${total}.`}>
+          <span className="subject-progress-closed" style={{ flexGrow: completed }} />
+          <span className="subject-progress-ready" style={{ flexGrow: readyCount }} />
+          <span className="subject-progress-open" style={{ flexGrow: pending.length - readyCount }} />
+        </span>
+        <small>{completed} из {total} закрыто</small>
       </span> : <span className="task-count">Нет задач</span>}
       <span className="chevron" aria-hidden="true" />
     </summary>
