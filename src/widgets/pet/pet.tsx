@@ -46,7 +46,12 @@ function draw(cat: CanvasRenderingContext2D, pending: boolean, celebrating: bool
   }
 }
 
-export function Pet({ pending, celebration, cycle }: { pending: boolean; celebration?: 'task' | 'all'; cycle?: number }) {
+export function Pet({ date, pending, celebration, cycle }: {
+  date: string;
+  pending: boolean;
+  celebration?: 'task' | 'all';
+  cycle?: number;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
@@ -57,9 +62,9 @@ export function Pet({ pending, celebration, cycle }: { pending: boolean; celebra
 
   return <header className="hero">
     <div>
-      <p className="eyebrow">Учебный трекер</p>
+      <p className="day-stamp">{date}</p>
       <h1>Хвостики</h1>
-      <p className="intro">Твои учебные дела и котик, который радуется каждому шагу.</p>
+      <p className="intro">Сроки, лабораторные и защиты в одном месте.</p>
       <p className="pet-status" role="status">{status}</p>
     </div>
     <div className="pet" key={cycle} data-celebration={celebration} aria-hidden="true">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   addSubject, addTask, completeTaskWithUndo, deleteSubject, deleteTask, editTask, finishSubject, mergeSubjects,
   renameSubject, setGradeScale, setTaskReady, toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TaskFields, type TrackerState,
@@ -8,7 +8,7 @@ import { GradeScaleDialog } from '@/features/grade-scale';
 import { EditTaskDialog, QuickTaskDialog } from '@/features/task-editor';
 import { ThemeToggle } from '@/features/theme';
 import { endOfDay } from '@/shared/lib/dates';
-import { Agenda } from '@/widgets/agenda';
+import { Agenda, AgendaOverview, buildPlan, type AgendaFilter } from '@/widgets/agenda';
 import { Pet } from '@/widgets/pet';
 import { SubjectBoard, subjectAnchor, taskAnchor } from '@/widgets/subject-board';
 
@@ -64,8 +64,11 @@ export function TrackerPage() {
   const [scaleSubjectId, setScaleSubjectId] = useState<string>();
   const [celebration, setCelebration] = useState<Celebration>();
   const [focus, setFocus] = useState<Focus>();
+  const [agendaFilter, setAgendaFilter] = useState<AgendaFilter>('all');
+  const [agendaQuery, setAgendaQuery] = useState('');
   const cycle = useRef(0);
-  const pending = subjects.some(({ tasks }) => tasks.some(({ done }) => !done));
+  const plan = useMemo(() => buildPlan(subjects, now), [subjects, now]);
+  const pending = plan.counts.all > 0;
   const scaleSubject = subjects.find(({ id }) => id === scaleSubjectId);
   const currentCelebration = celebration?.kind === 'all' && pending ? undefined : celebration;
 
@@ -172,13 +175,24 @@ export function TrackerPage() {
   return <>
     <main className="notebook">
       <div className="toolbar">
-        <p className="day-stamp">{dayStamp.format(now)}</p>
+        <nav className="page-nav" aria-label="Разделы трекера">
+          <a href="#agenda-title">Задачи</a>
+          <a href="#subjects-title">Предметы</a>
+        </nav>
         <ThemeToggle />
       </div>
-      <Pet pending={pending} celebration={currentCelebration?.kind} cycle={currentCelebration?.cycle} />
+      <Pet date={dayStamp.format(now)} pending={pending} celebration={currentCelebration?.kind} cycle={currentCelebration?.cycle} />
       {error && <p className="storage-error" role="alert">{error}</p>}
+      {subjects.length > 0 && <AgendaOverview plan={plan} selected={agendaFilter} onSelect={(filter) => {
+        setAgendaFilter(filter);
+        setAgendaQuery('');
+        const heading = document.getElementById('agenda-title');
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: 'start' });
+      }} />}
       <div className="workspace">
-      <Agenda subjects={subjects} now={now} onReveal={(subjectId, taskId) => setFocus({ subjectId, taskId })}
+      <Agenda hasSubjects={subjects.length > 0} plan={plan} filter={agendaFilter} onFilter={setAgendaFilter}
+        query={agendaQuery} onSearch={setAgendaQuery} now={now} onReveal={(subjectId, taskId) => setFocus({ subjectId, taskId })}
         onComplete={completeFromAgenda} addedTask={addedTask} onAddTask={() => {
           setAddedTask(undefined);
           setQuickAdding(true);

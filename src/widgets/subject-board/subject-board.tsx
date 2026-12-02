@@ -209,7 +209,7 @@ export function SubjectBoard({ subjects, onAddSubject, ...cardProps }: Props) {
 
   return <section className="subjects" aria-labelledby="subjects-title">
     <div className="section-heading">
-      <h2 id="subjects-title">Предметы</h2>
+      <h2 id="subjects-title" tabIndex={-1}>Предметы</h2>
       <button ref={addButton} id="add-subject" className="primary" type="button" aria-expanded={adding}
         aria-controls={formId} onClick={() => setAdding(!adding)}>+ Предмет</button>
     </div>
