@@ -59,7 +59,7 @@ export function Pet({ pending, celebration, cycle }: { pending: boolean; celebra
     <div>
       <p className="eyebrow">Учебный трекер</p>
       <h1>Хвостики</h1>
-      <p className="intro">Задачи, дедлайны и котик, который радуется твоим успехам.</p>
+      <p className="intro">Твои учебные дела и котик, который радуется каждому шагу.</p>
       <p className="pet-status" role="status">{status}</p>
     </div>
     <div className="pet" key={cycle} data-celebration={celebration} aria-hidden="true">

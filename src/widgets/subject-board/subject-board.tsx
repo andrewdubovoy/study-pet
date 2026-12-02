@@ -111,7 +111,7 @@ function SubjectCard({ subject, now, finalTask, onAddTask, onEditTask, onToggleT
       <span className="subject-info">
         <strong className="subject-name">{subject.name}</strong>
         <span className="deadline">{Number.isFinite(nearest)
-          ? `Ближайший дедлайн · ${formatDeadline(nearest)}` : 'Предстоящих дедлайнов нет'}</span>
+          ? `Ближайший срок · ${formatDeadline(nearest)}` : 'Нет предстоящих сроков'}</span>
         {readyCount > 0 && <span className="subject-ready">Ждут защиты: {readyCount}</span>}
         {rating.grade && <span className="subject-grade">Прогноз · {rating.grade}</span>}
       </span>
@@ -217,7 +217,7 @@ export function SubjectBoard({ subjects, onAddSubject, ...cardProps }: Props) {
       setAdding(false);
       addButton.current?.focus();
     }} />}</div>
-    {subjects.length === 0 && <p className="empty">Добавь первый предмет, чтобы записать задачи и сроки.</p>}
+    {subjects.length === 0 && <p className="empty">Добавь предмет, чтобы записать свои первые задачи.</p>}
     {subjects.map((subject) => <SubjectCard key={subject.id} subject={subject} {...cardProps} />)}
   </section>;
 }

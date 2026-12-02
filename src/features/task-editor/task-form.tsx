@@ -59,10 +59,10 @@ export function TaskForm({ initial, onSave, onCancel, mode = 'inline', subjectFi
         <input name="name" required maxLength={160} autoFocus defaultValue={initial?.name}
           placeholder="Что нужно сделать?" onInput={(event) => event.currentTarget.setCustomValidity('')} />
       </label>
-      <label>Дата и время сдачи (необязательно)
+      <label>Когда сдать (если есть срок)
         <input name="due" type="datetime-local" defaultValue={dueValue} />
       </label>
-      <label>Оценка, мин
+      <label>Сколько времени нужно, мин
         <input name="minutes" type="number" inputMode="numeric" min={1} max={Number.MAX_SAFE_INTEGER}
           step={1} required defaultValue={initial?.minutes ?? 60} />
       </label>

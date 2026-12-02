@@ -1,6 +1,8 @@
 :root {
   color-scheme: light;
-  font-family: system-ui, sans-serif;
+  font-family: 'Nunito Variable', system-ui, sans-serif;
+  font-weight: 500;
+  line-height: 1.4;
   color: var(--ink);
   background: var(--page);
   --page: #fbe8eb;
@@ -91,9 +93,9 @@ body { margin: 0; padding: 32px 16px 112px; }
   box-shadow: 0 9px 0 var(--hero-shadow);
 }
 h1, h2, p { margin: 0; }
-h1, h2 { font-family: Georgia, serif; }
-h1 { font-size: clamp(2.15rem, 8vw, 4rem); line-height: 1.05; letter-spacing: -.045em; }
-h2 { font-size: 1.7rem; }
+h1, h2 { font-weight: 850; line-height: 1.12; }
+h1 { font-size: clamp(2.05rem, 8vw, 4rem); font-weight: 900; letter-spacing: -.035em; }
+h2 { font-size: 1.7rem; letter-spacing: -.02em; }
 .eyebrow { margin-bottom: 8px; font-size: .73rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
 .intro { margin-top: 12px; color: var(--muted); line-height: 1.45; }
 .pet-status {
@@ -203,7 +205,7 @@ summary {
 summary::-webkit-details-marker { display: none; }
 summary:hover, .subject[open] > summary { background: var(--hover); }
 .subject-info { display: grid; gap: 3px; overflow-wrap: anywhere; }
-.subject-name { font-size: 1.12rem; }
+.subject-name { font-size: 1.12rem; font-weight: 800; }
 .subject-grade { color: var(--success-ink); font-size: .79rem; font-weight: 650; }
 .deadline, .task-meta, .no-tasks { color: var(--muted); font-size: .87rem; }
 .task-count, .late { border-radius: 20px; padding: 4px 8px; background: var(--badge); font-size: .78rem; font-weight: 700; }

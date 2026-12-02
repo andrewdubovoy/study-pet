@@ -65,7 +65,7 @@ export function Agenda({ subjects, now, onReveal, onComplete, onAddTask, addedTa
   });
 
   let emptyMessage = 'Открытых задач нет.';
-  if (!subjects.length) emptyMessage = 'Добавь предмет, чтобы собрать здесь задачи по всем курсам.';
+  if (!subjects.length) emptyMessage = 'Здесь появятся задачи из всех твоих предметов.';
   else if (needle) emptyMessage = 'По этому запросу задач нет.';
   else if (openTasks.length) emptyMessage = 'В этом списке пока пусто.';
 
