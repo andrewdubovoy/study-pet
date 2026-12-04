@@ -9,6 +9,7 @@ const filters = [
   { key: 'ready', label: 'Ждут защиты' },
   { key: 'late', label: 'Просрочено' },
   { key: 'unscheduled', label: 'Без срока' },
+  { key: 'defended', label: 'Защищено' },
 ] as const;
 function normalize(value: string) {
   return value.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е');
@@ -31,9 +32,13 @@ export function Agenda({ hasSubjects, plan, filter, onFilter, query, onSearch, n
   const list = useRef<HTMLDivElement>(null);
   const nextFocus = useRef<number | null>(null);
   const needle = normalize(query);
+  const isHistory = filter === 'defended';
+  const matches = ({ subject, task }: { subject: Subject; task: Task }) =>
+    !needle || normalize(`${task.name} ${subject.name}`).includes(needle);
+  const history = isHistory ? plan.defended.filter(matches) : [];
   const results = plan.tasks.filter(({ subject, task, bucket }) =>
     (filter === 'all' || filter === bucket || (filter === 'ready' && task.ready))
-    && (!needle || normalize(`${task.name} ${subject.name}`).includes(needle)),
+    && matches({ subject, task }),
   ).map((entry, index) => ({ ...entry, index }));
 
   useLayoutEffect(() => {
@@ -48,11 +53,12 @@ export function Agenda({ hasSubjects, plan, filter, onFilter, query, onSearch, n
   let emptyMessage = 'Открытых задач нет.';
   if (!hasSubjects) emptyMessage = 'Добавь предмет, чтобы собрать здесь задачи по всем курсам.';
   else if (needle) emptyMessage = 'По этому запросу задач нет.';
+  else if (isHistory) emptyMessage = 'Как только защитишь первую работу, она появится здесь.';
   else if (plan.counts.all) emptyMessage = 'В этом списке пока пусто.';
 
   return <section id="agenda" className="agenda" aria-labelledby="agenda-title">
     <header className="agenda-heading">
-      <h2 id="agenda-title" tabIndex={-1}>План задач</h2>
+      <h2 id="agenda-title" tabIndex={-1}>{isHistory ? 'Защищённые работы' : 'План задач'}</h2>
       {hasSubjects && <button id="quick-add-task" type="button" className="primary" onClick={onAddTask}>+ Задача</button>}
     </header>
     {hasSubjects && <>
@@ -75,7 +81,22 @@ export function Agenda({ hasSubjects, plan, filter, onFilter, query, onSearch, n
           aria-pressed={filter === key} onClick={() => onFilter(key)}>{label} <span>{plan.counts[key]}</span></button>)}
       </div>
     </>}
-    {results.length ? <div className="agenda-results" ref={list}>{deadlineGroups.map(({ key, label }) => {
+    {history.length ? <div className="agenda-results">
+      <ul className="agenda-list">{history.map(({ subject, task }) => (
+        <li className="agenda-row is-defended" key={JSON.stringify([subject.id, task.id])}>
+          <span className="defended-check" aria-hidden="true">✓</span>
+          <button type="button" className="agenda-item" onClick={() => onReveal(subject.id, task.id)}>
+            <strong>{task.name}</strong>
+            <span className="agenda-caption">
+              <span className="agenda-subject">{subject.name}</span>
+              {task.defendedAt !== undefined && <time className="agenda-meta" dateTime={new Date(task.defendedAt).toISOString()}>
+                {formatAgendaDeadline(task.defendedAt, now)}
+              </time>}
+            </span>
+          </button>
+        </li>
+      ))}</ul>
+    </div> : results.length ? <div className="agenda-results" ref={list}>{deadlineGroups.map(({ key, label }) => {
       const entries = results.filter(({ bucket }) => bucket === key);
       if (!entries.length) return null;
       return <section className={`agenda-group group-${key}`} key={key} aria-label={label}>

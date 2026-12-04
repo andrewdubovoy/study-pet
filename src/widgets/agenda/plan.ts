@@ -8,11 +8,17 @@ export const deadlineGroups = [
   { key: 'unscheduled', label: 'Без срока' },
 ] as const;
 export type DeadlineGroup = (typeof deadlineGroups)[number]['key'];
-export type AgendaFilter = 'all' | 'today' | 'ready' | 'late' | 'unscheduled';
+export type AgendaFilter = 'all' | 'today' | 'ready' | 'late' | 'unscheduled' | 'defended';
 
 export function buildPlan(subjects: Subject[], now: number) {
   const midnight = endOfDay(now);
-  const counts = { all: 0, today: 0, ready: 0, late: 0, unscheduled: 0 };
+  const defended = subjects.flatMap((subject) => subject.tasks
+    .filter(({ ready, done }) => ready && done).map((task) => ({ subject, task })))
+    .sort((a, b) => (b.task.defendedAt ?? -Infinity) - (a.task.defendedAt ?? -Infinity));
+  const todayStart = new Date(now).setHours(0, 0, 0, 0);
+  const defendedToday = defended.filter(({ task }) => task.defendedAt !== undefined
+    && task.defendedAt >= todayStart && task.defendedAt <= now).length;
+  const counts = { all: 0, today: 0, ready: 0, late: 0, unscheduled: 0, defended: defended.length };
   let todayMinutes = 0;
   const tasks = subjects.flatMap((subject) => subject.tasks.filter(({ done }) => !done).map((task) => {
     const bucket: DeadlineGroup = task.due === null ? 'unscheduled'
@@ -23,7 +29,7 @@ export function buildPlan(subjects: Subject[], now: number) {
     if (bucket === 'today' && !task.ready) todayMinutes += task.minutes;
     return { subject, task, bucket };
   })).sort((a, b) => compareTaskOrder(a.task, b.task));
-  return { tasks, counts, todayMinutes };
+  return { tasks, counts, todayMinutes, defended, defendedToday };
 }
 
 export type Plan = ReturnType<typeof buildPlan>;

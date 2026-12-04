@@ -64,6 +64,8 @@ test('a task awaiting defense stays open and can be restored by reopening or und
 
   const defended = completeTaskWithUndo(ready, subject.id, pending.id, 1000);
   assert.equal(defended.subjects[0].tasks[0].done, true);
+  assert.equal(defended.subjects[0].tasks[0].defendedAt, 1000);
+  assert.deepEqual(readBackup(exportBackup(defended.subjects)), defended.subjects);
   assert.deepEqual(undoLatest(defended, 2000), ready);
   assert.deepEqual(toggleTask(defended, subject.id, pending.id, false), ready);
   assert.equal(setTaskReady(ready, subject.id, pending.id, false).subjects[0].tasks[0].ready, false);

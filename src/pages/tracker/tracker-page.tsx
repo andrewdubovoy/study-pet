@@ -12,7 +12,7 @@ import { Agenda, AgendaOverview, buildPlan, type AgendaFilter } from '@/widgets/
 import { Pet } from '@/widgets/pet';
 import { SubjectBoard, subjectAnchor, taskAnchor } from '@/widgets/subject-board';
 
-type Celebration = { kind: 'all' | 'task'; subjectId: string; taskId: string; cycle: number };
+type Celebration = { kind: 'all' | 'task'; subjectId: string; taskId: string; cycle: number; defense: boolean };
 type Focus = { subjectId: string; taskId?: string } | { target: 'undo' | 'add-subject' };
 type Undo = NonNullable<TrackerState['undo']>;
 const dayStamp = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -131,15 +131,15 @@ export function TrackerPage() {
     return true;
   }
 
-  function celebrate(next: TrackerState, subjectId: string, taskId: string) {
+  function celebrate(next: TrackerState, subjectId: string, taskId: string, defense: boolean) {
     const allDone = next.subjects.every(({ tasks }) => tasks.every(({ done }) => done));
-    setCelebration({ kind: allDone ? 'all' : 'task', subjectId, taskId, cycle: ++cycle.current });
+    setCelebration({ kind: allDone ? 'all' : 'task', subjectId, taskId, cycle: ++cycle.current, defense });
   }
 
   function setTaskDone(subject: Subject, task: Task, done: boolean) {
     const next = save((current) => toggleTask(current, subject.id, task.id, done));
     if (!next) return false;
-    if (done) celebrate(next, subject.id, task.id);
+    if (done) celebrate(next, subject.id, task.id, Boolean(task.ready));
     else setCelebration(undefined);
     return true;
   }
@@ -147,7 +147,7 @@ export function TrackerPage() {
   function completeFromAgenda(subject: Subject, task: Task) {
     const next = save((current) => completeTaskWithUndo(current, subject.id, task.id));
     if (!next) return false;
-    celebrate(next, subject.id, task.id);
+    celebrate(next, subject.id, task.id, Boolean(task.ready));
     return true;
   }
 
@@ -157,7 +157,7 @@ export function TrackerPage() {
     if (!taskId) return;
     const next = save((current) => finishSubject(current, subject, ids));
     if (next) {
-      celebrate(next, subject.id, taskId);
+      celebrate(next, subject.id, taskId, subject.tasks.some(({ ready, done }) => ready && !done));
       setFocus({ target: 'undo' });
     }
   }
@@ -185,7 +185,8 @@ export function TrackerPage() {
       <Pet date={dayStamp.format(now)} pending={pending} completed={completed}
         celebration={currentCelebration?.kind} cycle={currentCelebration?.cycle} />
       {error && <p className="storage-error" role="alert">{error}</p>}
-      {subjects.length > 0 && <AgendaOverview plan={plan} selected={agendaFilter} onSelect={(filter) => {
+      {subjects.length > 0 && <AgendaOverview plan={plan} selected={agendaFilter}
+        defenseCelebration={currentCelebration?.defense ? currentCelebration.cycle : undefined} onSelect={(filter) => {
         setAgendaFilter(filter);
         setAgendaQuery('');
         const heading = document.getElementById('agenda-title');

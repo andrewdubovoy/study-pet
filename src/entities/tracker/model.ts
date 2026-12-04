@@ -1,7 +1,7 @@
 export type GradeBand = { min: number; max: number; label: string };
 export type TaskPoints = { max: number; earned: number | null; forecast: number | null };
 export type TaskFields = { name: string; due: number | null; minutes: number; points?: TaskPoints };
-export type Task = TaskFields & { id: string; done: boolean; ready?: boolean };
+export type Task = TaskFields & { id: string; done: boolean; ready?: boolean; defendedAt?: number };
 export type Subject = { id: string; name: string; tasks: Task[]; gradeScale?: GradeBand[] };
 type Undo = { subjectId: string; expiresAt: number } & ({ ids: string[] } | { removed: Task; index: number });
 export type TrackerState = { subjects: Subject[]; undo: Undo | null };
@@ -51,6 +51,8 @@ function isTask(value: unknown): value is Task {
     && typeof value.minutes === 'number'
     && Number.isSafeInteger(value.minutes) && value.minutes > 0
     && (value.due === null || (typeof value.due === 'number' && Number.isFinite(new Date(value.due).getTime())))
+    && (value.defendedAt === undefined || (value.done === true && value.ready === true
+      && typeof value.defendedAt === 'number' && Number.isFinite(new Date(value.defendedAt).getTime())))
     && (value.points === undefined || validPoints(value.points));
 }
 
@@ -156,9 +158,15 @@ export function editTask(state: TrackerState, subjectId: string, taskId: string,
   }));
 }
 
-export function toggleTask(state: TrackerState, subjectId: string, taskId: string, done: boolean) {
+function changeCompletion(task: Task, done: boolean, now: number): Task {
+  if (task.done === done) return task;
+  const { defendedAt, ...fields } = task;
+  return done && task.ready ? { ...fields, done, defendedAt: now } : { ...fields, done };
+}
+
+export function toggleTask(state: TrackerState, subjectId: string, taskId: string, done: boolean, now = Date.now()) {
   const next = updateSubject(state, subjectId, (subject) => ({
-    ...subject, tasks: subject.tasks.map((task) => task.id === taskId ? { ...task, done } : task),
+    ...subject, tasks: subject.tasks.map((task) => task.id === taskId ? changeCompletion(task, done, now) : task),
   }));
   if (next.undo?.subjectId === subjectId && 'ids' in next.undo) {
     const ids = next.undo.ids.filter((id) => id !== taskId);
@@ -177,13 +185,13 @@ export function setTaskReady(state: TrackerState, subjectId: string, taskId: str
 export function completeTaskWithUndo(state: TrackerState, subjectId: string, taskId: string, now = Date.now()): TrackerState {
   const task = state.subjects.find(({ id }) => id === subjectId)?.tasks.find(({ id }) => id === taskId);
   if (!task || task.done) return state;
-  const next = toggleTask(state, subjectId, taskId, true);
+  const next = toggleTask(state, subjectId, taskId, true, now);
   return { ...next, undo: { subjectId, ids: [taskId], expiresAt: now + undoWindowMs } };
 }
 
 export function finishSubject(state: TrackerState, subject: Subject, ids: string[], now = Date.now()) {
   const next = updateSubject(state, subject.id, (item) => ({
-    ...item, tasks: item.tasks.map((task) => ({ ...task, done: true })),
+    ...item, tasks: item.tasks.map((task) => changeCompletion(task, true, now)),
   }));
   return { ...next, undo: { subjectId: subject.id, ids, expiresAt: now + undoWindowMs } };
 }
@@ -215,7 +223,7 @@ export function undoLatest(state: TrackerState, now = Date.now()): TrackerState 
       if (!tasks.some(({ id }) => id === undo.removed.id)) tasks.splice(undo.index, 0, undo.removed);
       return { ...subject, tasks };
     }
-    return { ...subject, tasks: tasks.map((task) => undo.ids.includes(task.id) ? { ...task, done: false } : task) };
+    return { ...subject, tasks: tasks.map((task) => undo.ids.includes(task.id) ? changeCompletion(task, false, now) : task) };
   });
   return { ...next, undo: null };
 }
