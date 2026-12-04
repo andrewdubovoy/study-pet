@@ -69,6 +69,7 @@ export function TrackerPage() {
   const cycle = useRef(0);
   const plan = useMemo(() => buildPlan(subjects, now), [subjects, now]);
   const pending = plan.counts.all > 0;
+  const completed = useMemo(() => subjects.reduce((total, { tasks }) => total + tasks.filter(({ done }) => done).length, 0), [subjects]);
   const scaleSubject = subjects.find(({ id }) => id === scaleSubjectId);
   const currentCelebration = celebration?.kind === 'all' && pending ? undefined : celebration;
 
@@ -181,7 +182,8 @@ export function TrackerPage() {
         </nav>
         <ThemeToggle />
       </div>
-      <Pet date={dayStamp.format(now)} pending={pending} celebration={currentCelebration?.kind} cycle={currentCelebration?.cycle} />
+      <Pet date={dayStamp.format(now)} pending={pending} completed={completed}
+        celebration={currentCelebration?.kind} cycle={currentCelebration?.cycle} />
       {error && <p className="storage-error" role="alert">{error}</p>}
       {subjects.length > 0 && <AgendaOverview plan={plan} selected={agendaFilter} onSelect={(filter) => {
         setAgendaFilter(filter);
