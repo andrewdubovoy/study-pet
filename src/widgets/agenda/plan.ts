@@ -12,8 +12,9 @@ export type AgendaFilter = 'all' | 'today' | 'ready' | 'late' | 'unscheduled' | 
 
 export function buildPlan(subjects: Subject[], now: number) {
   const midnight = endOfDay(now);
-  const defended = subjects.flatMap((subject) => subject.tasks
-    .filter(({ ready, done }) => ready && done).map((task) => ({ subject, task })))
+  const closed = subjects.flatMap((subject) => subject.tasks
+    .filter(({ done }) => done).map((task) => ({ subject, task })));
+  const defended = closed.filter(({ task }) => task.ready)
     .sort((a, b) => (b.task.defendedAt ?? -Infinity) - (a.task.defendedAt ?? -Infinity));
   const todayStart = new Date(now).setHours(0, 0, 0, 0);
   const defendedToday = defended.filter(({ task }) => task.defendedAt !== undefined
@@ -29,7 +30,7 @@ export function buildPlan(subjects: Subject[], now: number) {
     if (bucket === 'today' && !task.ready) todayMinutes += task.minutes;
     return { subject, task, bucket };
   })).sort((a, b) => compareTaskOrder(a.task, b.task));
-  return { tasks, counts, todayMinutes, defended, defendedToday };
+  return { tasks, counts, todayMinutes, defended, defendedToday, unclassified: closed.filter(({ task }) => !task.ready) };
 }
 
 export type Plan = ReturnType<typeof buildPlan>;

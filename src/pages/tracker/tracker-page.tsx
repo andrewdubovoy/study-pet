@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   addSubject, addTask, completeTaskWithUndo, deleteSubject, deleteTask, editTask, finishSubject, mergeSubjects,
-  renameSubject, setGradeScale, setTaskReady, toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TaskFields, type TrackerState,
+  recordPastDefenses, renameSubject, setGradeScale, setTaskReady, toggleTask, undoLatest, undoWindowMs, useTracker, type Subject, type Task, type TaskFields, type TrackerState,
 } from '@/entities/tracker';
 import { DataTransfer } from '@/features/data-transfer';
 import { GradeScaleDialog } from '@/features/grade-scale';
@@ -196,6 +196,7 @@ export function TrackerPage() {
       <div className="workspace">
       <Agenda hasSubjects={subjects.length > 0} plan={plan} filter={agendaFilter} onFilter={setAgendaFilter}
         query={agendaQuery} onSearch={setAgendaQuery} now={now} onReveal={(subjectId, taskId) => setFocus({ subjectId, taskId })}
+        onRecordPastDefenses={(selected) => Boolean(save((current) => recordPastDefenses(current, selected)))}
         onComplete={completeFromAgenda} addedTask={addedTask} onAddTask={() => {
           setAddedTask(undefined);
           setQuickAdding(true);

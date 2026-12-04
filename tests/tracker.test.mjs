@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   compareTaskOrder, completeTaskWithUndo, deleteTask, editTask, exportBackup, finishSubject, mergeSubjects,
-  readBackup, readTracker, renameSubject, setTaskReady, toggleTask, undoLatest, undoWindowMs,
+  readBackup, readTracker, recordPastDefenses, renameSubject, setTaskReady, toggleTask, undoLatest, undoWindowMs,
 } from '../src/entities/tracker/model.ts';
 
 const pending = { id: 'one', name: 'Лабораторная', due: null, minutes: 60, done: false };
@@ -70,6 +70,14 @@ test('a task awaiting defense stays open and can be restored by reopening or und
   assert.deepEqual(toggleTask(defended, subject.id, pending.id, false), ready);
   assert.equal(setTaskReady(ready, subject.id, pending.id, false).subjects[0].tasks[0].ready, false);
   assert.deepEqual(ready.subjects[0].tasks[1], finished);
+});
+
+test('batch marking past defenses affects only selected closed tasks and adds no date', () => {
+  const second = { ...finished, id: 'three' };
+  const original = { ...state, subjects: [{ ...subject, tasks: [pending, finished, second] }] };
+  const changed = recordPastDefenses(original, [pending.id, finished.id].map((taskId) => ({ subjectId: subject.id, taskId })));
+  assert.deepEqual(changed.subjects[0].tasks, [pending, { ...finished, ready: true }, second]);
+  assert.deepEqual(readTracker(JSON.stringify(changed)), changed);
 });
 
 test('renaming a subject preserves its identity, tasks, scale and pending undo', () => {

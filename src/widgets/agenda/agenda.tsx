@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { Subject, Task } from '@/entities/tracker';
 import { formatAgendaDeadline } from '@/shared/lib/dates';
 import { deadlineGroups, type AgendaFilter, type Plan } from './plan';
+import { PastDefenses } from './past-defenses';
 
 const filters = [
   { key: 'all', label: 'Все' },
@@ -15,7 +16,7 @@ function normalize(value: string) {
   return value.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е');
 }
 
-export function Agenda({ hasSubjects, plan, filter, onFilter, query, onSearch, now, onReveal, onComplete, onAddTask, addedTask }: {
+export function Agenda({ hasSubjects, plan, filter, onFilter, query, onSearch, now, onReveal, onComplete, onAddTask, addedTask, onRecordPastDefenses }: {
   hasSubjects: boolean;
   plan: Plan;
   filter: AgendaFilter;
@@ -27,6 +28,7 @@ export function Agenda({ hasSubjects, plan, filter, onFilter, query, onSearch, n
   onComplete: (subject: Subject, task: Task) => boolean;
   onAddTask: () => void;
   addedTask?: string;
+  onRecordPastDefenses: (selected: { subjectId: string; taskId: string }[]) => boolean;
 }) {
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -81,6 +83,7 @@ export function Agenda({ hasSubjects, plan, filter, onFilter, query, onSearch, n
           aria-pressed={filter === key} onClick={() => onFilter(key)}>{label} <span>{plan.counts[key]}</span></button>)}
       </div>
     </>}
+    {isHistory && <PastDefenses entries={plan.unclassified.filter(matches)} onSave={onRecordPastDefenses} />}
     {history.length ? <div className="agenda-results">
       <ul className="agenda-list">{history.map(({ subject, task }) => (
         <li className="agenda-row is-defended" key={JSON.stringify([subject.id, task.id])}>

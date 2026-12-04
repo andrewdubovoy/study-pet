@@ -182,6 +182,21 @@ export function setTaskReady(state: TrackerState, subjectId: string, taskId: str
   }));
 }
 
+export function recordPastDefenses(state: TrackerState, selected: { subjectId: string; taskId: string }[]): TrackerState {
+  const bySubject = new Map<string, Set<string>>();
+  for (const { subjectId, taskId } of selected) {
+    const ids = bySubject.get(subjectId) ?? new Set<string>();
+    ids.add(taskId);
+    bySubject.set(subjectId, ids);
+  }
+  return { ...state, subjects: state.subjects.map((subject) => {
+    const ids = bySubject.get(subject.id);
+    if (!ids) return subject;
+    return { ...subject, tasks: subject.tasks.map((task) =>
+      ids.has(task.id) && task.done && !task.ready ? { ...task, ready: true } : task) };
+  }) };
+}
+
 export function completeTaskWithUndo(state: TrackerState, subjectId: string, taskId: string, now = Date.now()): TrackerState {
   const task = state.subjects.find(({ id }) => id === subjectId)?.tasks.find(({ id }) => id === taskId);
   if (!task || task.done) return state;
